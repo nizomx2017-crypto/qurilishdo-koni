@@ -50,7 +50,7 @@ async function seedAdmin(client, { reset = false, onlyWithEnv = false, log = con
     await client.query('BEGIN');
     try {
       await client.query(
-        `UPDATE users SET password_hash = $1, must_change_password = TRUE, token_version = token_version + 1,
+        `UPDATE users SET password_hash = $1, password_changed_at = NOW(), token_version = token_version + 1,
            failed_attempts = 0, locked_until = NULL, is_active = TRUE, updated_at = NOW()
          WHERE id = $2`,
         [passwordHash, existing.id]
@@ -66,8 +66,8 @@ async function seedAdmin(client, { reset = false, onlyWithEnv = false, log = con
     const role = (await client.query("SELECT id FROM roles WHERE type = 'ADMIN' ORDER BY id LIMIT 1")).rows[0];
     if (!role) throw new Error('ADMIN turidagi role topilmadi. Avval: npm run db:migrate');
     await client.query(
-      `INSERT INTO users (full_name, username, password_hash, must_change_password, role_id, is_active)
-       VALUES ($1, $2, $3, TRUE, $4, TRUE)`,
+      `INSERT INTO users (full_name, username, password_hash, password_changed_at, role_id, is_active)
+       VALUES ($1, $2, $3, NOW(), $4, TRUE)`,
       ['Administrator', username, passwordHash, role.id]
     );
     log(`✅ Admin yaratildi. Username: ${username}`);

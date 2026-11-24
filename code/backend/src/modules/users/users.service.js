@@ -1,16 +1,16 @@
 /**
  * USERS — xodimlarni boshqarish (faqat ADMIN va DIRECTOR; ierarxiya hierarchy.js da).
- *  - xodim o'zi ro'yxatdan o'tmaydi, uni admin/direktor username, ism, role va VAQTINCHALIK parol bilan yaratadi
- *    (parol berilmasa — server 12 belgili parol generatsiya qiladi va javobda BIR MARTA qaytaradi);
- *  - vaqtinchalik parol bilan kirgan xodim avval parolini o'zgartirishi shart (must_change_password);
- *  - reset-password: yangi vaqtinchalik parol, token_version++ va barcha sessiyalar yopiladi;
+ *  - xodim o'zi ro'yxatdan o'tmaydi, uni admin/direktor username, ism, role va DOIMIY parol bilan yaratadi
+ *    (parolni o'zi yozadi yoki panelda "Generatsiya" qiladi; server parol generatsiya qilmaydi va qaytarmaydi);
+ *  - PUT /users/:id/password: admin/direktor xodimga yangi doimiy parol o'rnatadi — token_version++,
+ *    qulf olinadi va barcha sessiyalar yopiladi;
  *  - hech kim o'zini bloklay olmaydi va o'z role'ini o'zgartira olmaydi.
  * password_hash hech qachon javobga chiqmaydi.
  */
 const db = require('../../config/db');
 const HttpError = require('../../utils/httpError');
 const {
-  normalizeUsername, isValidUsername, passwordProblem, generatePassword, hashPassword,
+  normalizeUsername, isValidUsername, passwordProblem, hashPassword,
 } = require('../../utils/password');
 const { revokeAllSessions } = require('../auth/auth.service');
 const { assertCanManage, assertAnotherActiveAdmin, canManageType } = require('./hierarchy');
@@ -20,7 +20,7 @@ const USERNAME_HINT = 'Username 3–32 belgi: a-z, 0-9, _ va .';
 
 const USER_SELECT = `
   SELECT u.id, u.full_name, u.username, u.is_active, u.failed_attempts, u.locked_until,
-         u.must_change_password, u.password_changed_at, u.created_at, u.updated_at,
+         u.password_changed_at, u.created_at, u.updated_at,
          r.id AS role_id, r.name AS role_name, r.type AS role_type,
          c.full_name AS created_by_name
   FROM users u
@@ -35,7 +35,6 @@ function toDto(row, actor) {
     isActive: row.is_active,
     lockedUntil: row.locked_until && new Date(row.locked_until) > new Date() ? row.locked_until : null,
     failedAttempts: row.failed_attempts,
-    mustChangePassword: row.must_change_password,
     passwordChangedAt: row.password_changed_at,
     role: { id: row.role_id, name: row.role_name, type: row.role_type },
     createdBy: row.created_by_name || null,
@@ -72,12 +71,11 @@ function readBody(body, { partial }) {
   return out;
 }
 
-/** Vaqtinchalik parol: berilgan bo'lsa siyosat bo'yicha tekshiriladi, berilmasa generatsiya qilinadi */
-function temporaryPassword(raw, username) {
-  if (raw === undefined || raw === null || raw === '') return { password: generatePassword(), generated: true };
+/** Doimiy parol: majburiy, siyosat bo'yicha tekshiriladi. Server parol generatsiya qilmaydi */
+function readPassword(raw, username) {
   const problem = passwordProblem(raw, username);
   if (problem) throw new HttpError(400, problem, { password: problem }, 'WEAK_PASSWORD');
-  return { password: raw, generated: false };
+  return raw;
 }
 
 async function getRole(client, id) {
@@ -138,22 +136,20 @@ async function list(actor, query = {}) {
   return { data: rows.map((r) => toDto(r, actor)), total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
 }
 
-/** POST /api/users { username, fullName, roleId, password? } -> { user, temporaryPassword? } */
+/** POST /api/users { username, fullName, roleId, password } -> { user } */
 async function create(actor, body) {
   const data = readBody(body, { partial: false });
-  const temp = temporaryPassword(body && body.password, data.username);
-  const passwordHash = await hashPassword(temp.password);
+  const passwordHash = await hashPassword(readPassword(body && body.password, data.username));
 
   return db.withTransaction(async (client) => {
     const role = await getRole(client, data.roleId);
     assertCanManage(actor, role.type);
     const { rows } = await client.query(
-      `INSERT INTO users (full_name, username, password_hash, must_change_password, role_id, is_active, created_by)
-       VALUES ($1, $2, $3, TRUE, $4, TRUE, $5) RETURNING id`,
+      `INSERT INTO users (full_name, username, password_hash, password_changed_at, role_id, is_active, created_by)
+       VALUES ($1, $2, $3, NOW(), $4, TRUE, $5) RETURNING id`,
       [data.fullName, data.username, passwordHash, role.id, actor.id]
     );
-    const user = await getById(actor, rows[0].id, client);
-    return temp.generated ? { user, temporaryPassword: temp.password } : { user };
+    return { user: await getById(actor, rows[0].id, client) };
   });
 }
 
@@ -217,27 +213,28 @@ async function setStatus(actor, id, body) {
 }
 
 /**
- * POST /api/users/:id/reset-password { password? } -> { user, temporaryPassword }
- * O'z parolini bu yo'l bilan tiklab bo'lmaydi — buning uchun /auth/change-password.
+ * PUT /api/users/:id/password { password } -> { user }
+ * Admin/direktor xodimga yangi DOIMIY parol o'rnatadi: token_version++, qulf olinadi, barcha sessiyalar yopiladi.
+ * Parol javobda qaytmaydi. O'z parolini bu yo'l bilan almashtirib bo'lmaydi — buning uchun /auth/change-password.
  */
-async function resetPassword(actor, id, body) {
+async function setPassword(actor, id, body) {
   if (id === actor.id) {
-    throw new HttpError(403, 'O\'z parolingizni "Parolni o\'zgartirish" sahifasida almashtiring', undefined, 'SELF_PASSWORD_RESET');
+    throw new HttpError(403, 'O\'z parolingizni "Parolni o\'zgartirish" sahifasida almashtiring', undefined, 'SELF_PASSWORD_SET');
   }
 
   return db.withTransaction(async (client) => {
     const target = await lockTarget(client, id);
     assertCanManage(actor, target.role_type);
-    const temp = temporaryPassword(body && body.password, target.username);
+    const password = readPassword(body && body.password, target.username);
     await client.query(
-      `UPDATE users SET password_hash = $1, must_change_password = TRUE, token_version = token_version + 1,
+      `UPDATE users SET password_hash = $1, password_changed_at = NOW(), token_version = token_version + 1,
          failed_attempts = 0, locked_until = NULL, updated_at = NOW()
        WHERE id = $2`,
-      [await hashPassword(temp.password), id]
+      [await hashPassword(password), id]
     );
     await revokeAllSessions(id, client);
-    return { user: await getById(actor, id, client), temporaryPassword: temp.password };
+    return { user: await getById(actor, id, client) };
   });
 }
 
-module.exports = { list, create, update, setStatus, resetPassword, getById };
+module.exports = { list, create, update, setStatus, setPassword, getById };

@@ -8,11 +8,11 @@ const { seedAdmin } = require('../scripts/seed-admin');
 const { connectionConfig } = require('../src/config/db');
 
 const SAME_MESSAGE = 'Username yoki parol noto\'g\'ri';
-let admin; // { accessToken, refreshToken } — parol allaqachon almashtirilgan
+let admin; // { accessToken, refreshToken }
 
 before(async () => {
   await h.setup();
-  admin = await h.readyTokens(h.ADMIN);
+  admin = await h.tokenFor(h.ADMIN);
 });
 after(h.teardown);
 
@@ -23,7 +23,7 @@ describe('himoyalangan endpointlar', () => {
       ['get', '/api/auth/me'], ['post', '/api/auth/change-password'], ['get', '/api/admin/meta'],
       ['get', '/api/admin/orders'], ['get', '/api/admin/products'], ['post', '/api/admin/products'],
       ['put', '/api/admin/products/1'], ['delete', '/api/admin/categories/1'], ['patch', '/api/admin/orders/1/status'],
-      ['get', '/api/users'], ['post', '/api/users'], ['post', '/api/users/1/reset-password'], ['get', '/api/roles'],
+      ['get', '/api/users'], ['post', '/api/users'], ['put', '/api/users/1/password'], ['get', '/api/roles'],
       ['put', '/api/roles/1/accesses'], ['get', '/api/accesses'], ['get', '/api/login-attempts'],
     ];
     for (const [m, url] of urls) {
@@ -42,8 +42,9 @@ describe('himoyalangan endpointlar', () => {
     assert.equal(none.status, 401);
   });
 
-  test('regenerate-code endpointi yo\'q', async () => {
+  test('eski regenerate-code va reset-password (vaqtinchalik parol) endpointlari yo\'q', async () => {
     assert.equal((await h.api().post('/api/users/1/regenerate-code').set(h.bearer(admin.accessToken))).status, 404);
+    assert.equal((await h.api().post('/api/users/1/reset-password').set(h.bearer(admin.accessToken))).status, 404);
   });
 });
 
@@ -52,7 +53,7 @@ describe('login', () => {
     const res = await h.login({ username: '  ADMIN ', password: h.ADMIN.password });
     assert.equal(res.status, 200);
     assert.ok(res.body.accessToken && res.body.refreshToken);
-    assert.equal(res.body.mustChangePassword, false);
+    assert.equal(res.body.mustChangePassword, undefined);
     assert.equal(res.body.user.username, 'admin');
     assert.equal(res.body.user.role.type, 'ADMIN');
     assert.equal(res.body.user.password_hash, undefined);
@@ -135,31 +136,28 @@ describe('login', () => {
   });
 });
 
-describe('vaqtinchalik parol va parol siyosati', () => {
-  test('must_change_password: login bor, lekin boshqa endpointlar -> 403 PASSWORD_CHANGE_REQUIRED', async () => {
-    const staff = await h.createStaff(admin.accessToken, { username: 'yangi.xodim', roleName: 'Direktor' });
-    const s = await h.tokenFor(staff);
-    assert.equal(s.mustChangePassword, true);
-    const t = h.bearer(s.accessToken);
-    const c = h.api();
+describe('doimiy parol va parol siyosati', () => {
+  test('yaratilgan parol darhol to\'liq ishlaydi; har kirishda parol, hash va token_version o\'zgarmaydi', async () => {
+    const staff = await h.createStaff(admin.accessToken, { username: 'yangi.xodim', roleName: 'Direktor', password: 'Doimiy7parol' });
+    const state = async () => (await h.db.query(
+      'SELECT password_hash, token_version FROM users WHERE id = $1', [staff.id])).rows[0];
+    const initial = await state();
 
-    const me = await c.get('/api/auth/me').set(t);
-    assert.equal(me.status, 200);
-    assert.equal(me.body.mustChangePassword, true);
-
-    for (const [m, url] of [['get', '/api/admin/products'], ['get', '/api/admin/orders'], ['get', '/api/admin/meta'],
-      ['get', '/api/users'], ['get', '/api/roles']]) {
-      const res = await c[m](url).set(t);
-      assert.equal(res.status, 403, url);
-      assert.equal(res.body.error.code, 'PASSWORD_CHANGE_REQUIRED', url);
+    for (let i = 0; i < 3; i += 1) {
+      const s = await h.tokenFor(staff);
+      assert.equal(s.mustChangePassword, undefined);
+      assert.equal(s.temporaryPassword, undefined);
+      assert.equal(s.user.mustChangePassword, undefined);
+      const t = h.bearer(s.accessToken);
+      for (const url of ['/api/admin/products', '/api/admin/orders', '/api/users', '/api/roles']) {
+        assert.equal((await h.api().get(url).set(t)).status, 200, url);
+      }
+      // Refresh ham hech narsani generatsiya qilmaydi
+      const r = await h.api().post('/api/auth/refresh').send({ refreshToken: s.refreshToken });
+      assert.equal(r.status, 200);
+      assert.deepEqual(Object.keys(r.body).sort(), ['accessToken', 'refreshToken']);
     }
-
-    const changed = await c.post('/api/auth/change-password').set(t)
-      .send({ currentPassword: staff.password, newPassword: 'Mustahkam2026' });
-    assert.equal(changed.status, 200, JSON.stringify(changed.body));
-    assert.equal(changed.body.mustChangePassword, false);
-    assert.equal((await c.get('/api/admin/products').set(h.bearer(changed.body.accessToken))).status, 200);
-    assert.equal((await c.post('/api/auth/logout').send({ refreshToken: changed.body.refreshToken })).status, 204);
+    assert.deepEqual(await state(), initial);
   });
 
   test('zaif parol -> 400 (o\'zgartirishda ham, yaratishda ham)', async () => {
@@ -190,28 +188,35 @@ describe('vaqtinchalik parol va parol siyosati', () => {
     assert.ok(create.body.error.details.password);
   });
 
-  test('parol berilmasa server 12 belgili vaqtinchalik parol generatsiya qiladi (bir marta)', async () => {
+  test('parol berilmasa xodim yaratilmaydi — server parol generatsiya qilmaydi', async () => {
     const res = await h.api().post('/api/users').set(h.bearer(admin.accessToken))
-      .send({ fullName: 'Generatsiya', username: 'gen.user', roleId: await h.roleIdByName('Menejer') });
-    assert.equal(res.status, 201);
-    assert.match(res.body.temporaryPassword, /^(?=.*[a-zA-Z])(?=.*\d)[a-zA-Z0-9]{12}$/);
-    assert.equal(res.headers['cache-control'], 'no-store');
-    const s = await h.tokenFor({ username: 'GEN.USER', password: res.body.temporaryPassword });
-    assert.equal(s.mustChangePassword, true);
+      .send({ fullName: 'Parolsiz', username: 'gen.user', roleId: await h.roleIdByName('Menejer') });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'WEAK_PASSWORD');
+    assert.ok(res.body.error.details.password);
+    assert.equal(res.body.temporaryPassword, undefined);
+    assert.equal((await h.db.query("SELECT 1 FROM users WHERE username = 'gen.user'")).rowCount, 0);
+
+    const ok = await h.api().post('/api/users').set(h.bearer(admin.accessToken))
+      .send({ fullName: 'Parolli', username: 'gen.user', password: 'Berilgan2026', roleId: await h.roleIdByName('Menejer') });
+    assert.equal(ok.status, 201);
+    assert.deepEqual(Object.keys(ok.body), ['user']);
+    assert.equal(ok.body.user.mustChangePassword, undefined);
     const list = await h.api().get('/api/users?search=gen.user').set(h.bearer(admin.accessToken));
-    assert.equal(list.body.data[0].temporaryPassword, undefined);
     assert.equal(list.body.data[0].password_hash, undefined);
+    assert.equal((await h.login({ username: 'GEN.USER', password: 'Berilgan2026' })).status, 200);
   });
 
-  test('parol o\'zgargandan keyin eski access va refresh tokenlar darhol 401', async () => {
+  test('xodim o\'z parolini ixtiyoriy almashtiradi: eski access/refresh darhol 401, yangi parol doimiy', async () => {
     const staff = await h.createStaff(admin.accessToken, { username: 'tv.user', roleName: 'Direktor' });
-    const ready = await h.readyTokens(staff);       // 1-qurilma
+    const ready = await h.tokenFor(staff);           // 1-qurilma
     const other = await h.tokenFor(staff);           // 2-qurilma
     assert.equal((await h.api().get('/api/users').set(h.bearer(other.accessToken))).status, 200);
 
     const changed = await h.api().post('/api/auth/change-password').set(h.bearer(ready.accessToken))
       .send({ currentPassword: staff.password, newPassword: 'Boshqa2026parol' });
     assert.equal(changed.status, 200);
+    assert.equal(changed.body.mustChangePassword, undefined);
 
     for (const s of [ready, other]) {
       const res = await h.api().get('/api/users').set(h.bearer(s.accessToken));
@@ -221,6 +226,9 @@ describe('vaqtinchalik parol va parol siyosati', () => {
     }
     assert.equal((await h.api().get('/api/users').set(h.bearer(changed.body.accessToken))).status, 200);
     assert.equal((await h.login({ username: staff.username, password: staff.password })).status, 401);
+    for (let i = 0; i < 2; i += 1) {
+      assert.equal((await h.login({ username: staff.username, password: 'Boshqa2026parol' })).status, 200);
+    }
   });
 });
 
@@ -231,9 +239,9 @@ describe('RBAC', () => {
 
   before(async () => {
     const d = await h.createStaff(admin.accessToken, { username: 'direktor', roleName: 'Direktor' });
-    director = { ...d, tokens: await h.readyTokens(d) };
+    director = { ...d, tokens: await h.tokenFor(d) };
     manager = await h.createStaff(director.tokens.accessToken, { username: 'menejer', roleName: 'Menejer' });
-    managerTokens = await h.readyTokens(manager);
+    managerTokens = await h.tokenFor(manager);
   });
 
   test('MANAGER access\'siz -> 403; director access bergach QAYTA LOGIN\'SIZ -> 200', async () => {
@@ -296,17 +304,17 @@ describe('RBAC', () => {
     const c = h.api();
     const t = h.bearer(managerTokens.accessToken);
     for (const [m, url] of [['get', '/api/users'], ['post', '/api/users'], ['get', '/api/roles'],
-      ['get', '/api/accesses'], ['get', '/api/login-attempts'], ['post', `/api/users/${director.id}/reset-password`]]) {
+      ['get', '/api/accesses'], ['get', '/api/login-attempts'], ['put', `/api/users/${director.id}/password`]]) {
       assert.equal((await c[m](url).set(t)).status, 403, url);
     }
   });
 
-  test('DIRECTOR ADMIN/DIRECTOR yarata olmaydi, o\'zgartira olmaydi, parolini tiklay olmaydi -> 403', async () => {
+  test('DIRECTOR ADMIN/DIRECTOR yarata olmaydi, o\'zgartira olmaydi, parolini o\'zgartira olmaydi -> 403', async () => {
     const c = h.api();
     const t = h.bearer(director.tokens.accessToken);
     for (const roleName of ['admin', 'Direktor']) {
       const res = await c.post('/api/users').set(t)
-        .send({ fullName: 'Yangi', username: `yangi.${roleName.toLowerCase()}`, password: 'Vaqtin4lik', roleId: await h.roleIdByName(roleName) });
+        .send({ fullName: 'Yangi', username: `yangi.${roleName.toLowerCase()}`, password: 'Doimiy2026', roleId: await h.roleIdByName(roleName) });
       assert.equal(res.status, 403, roleName);
     }
     const adminId = (await c.get('/api/auth/me').set(h.bearer(admin.accessToken))).body.id;
@@ -314,9 +322,8 @@ describe('RBAC', () => {
     assert.equal((await c.patch(`/api/users/${adminId}`).set(t).send({ fullName: 'Buzildi' })).status, 403);
     assert.equal((await c.patch(`/api/users/${adminId}/status`).set(t).send({ isActive: false })).status, 403);
     for (const id of [adminId, otherDirector.id]) {
-      const reset = await c.post(`/api/users/${id}/reset-password`).set(t);
-      assert.equal(reset.status, 403);
-      assert.equal(reset.body.temporaryPassword, undefined);
+      const set = await c.put(`/api/users/${id}/password`).set(t).send({ password: 'Buzilgan2026' });
+      assert.equal(set.status, 403);
     }
     // Menejerni yuqori role'ga ko'tara olmaydi
     assert.equal((await c.patch(`/api/users/${manager.id}`).set(t).send({ roleId: await h.roleIdByName('Direktor') })).status, 403);
@@ -326,13 +333,15 @@ describe('RBAC', () => {
     assert.equal((await c.post('/api/roles').set(t).send({ name: 'Omborchi', type: 'MANAGER' })).status, 201);
   });
 
-  test('o\'zini bloklab / o\'z role\'ini o\'zgartirib / o\'z parolini tiklab bo\'lmaydi; oxirgi faol ADMIN himoyalangan', async () => {
+  test('o\'zini bloklab / o\'z role\'ini o\'zgartirib / o\'z parolini boshqaruvdan o\'zgartirib bo\'lmaydi; oxirgi faol ADMIN himoyalangan', async () => {
     const c = h.api();
     const me = (await c.get('/api/auth/me').set(h.bearer(admin.accessToken))).body;
     assert.equal((await c.patch(`/api/users/${me.id}/status`).set(h.bearer(admin.accessToken)).send({ isActive: false })).status, 403);
     assert.equal((await c.patch(`/api/users/${me.id}`).set(h.bearer(admin.accessToken)).send({ roleId: await h.roleIdByName('Menejer') })).status, 403);
     assert.equal((await c.put(`/api/roles/${me.role.id}`).set(h.bearer(admin.accessToken)).send({ type: 'MANAGER' })).status, 403);
-    assert.equal((await c.post(`/api/users/${me.id}/reset-password`).set(h.bearer(admin.accessToken))).status, 403);
+    const selfSet = await c.put(`/api/users/${me.id}/password`).set(h.bearer(admin.accessToken)).send({ password: 'Ozim2026parol' });
+    assert.equal(selfSet.status, 403);
+    assert.equal(selfSet.body.error.code, 'SELF_PASSWORD_SET');
 
     const phantomAdmin = { id: 999999, roleType: 'ADMIN', roleId: -1 };
     await assert.rejects(users.setStatus(phantomAdmin, me.id, { isActive: false }), (e) => e.code === 'LAST_ADMIN');
@@ -352,32 +361,48 @@ describe('RBAC', () => {
     assert.equal((await c.put('/api/roles/1/accesses').set(t).send({ accessIds: ['1'] })).status, 400);
     assert.equal((await c.patch(`/api/users/${manager.id}/status`).set(t).send({ isActive: 'no' })).status, 400);
     const dup = await c.post('/api/users').set(t)
-      .send({ fullName: 'Takror', username: 'MENEJER', password: 'Vaqtin4lik', roleId: await h.roleIdByName('Menejer') });
+      .send({ fullName: 'Takror', username: 'MENEJER', password: 'Doimiy2026', roleId: await h.roleIdByName('Menejer') });
     assert.equal(dup.status, 409);
   });
 });
 
 describe('sessiya', () => {
-  test('parol tiklanganda eski parol, access va refresh tokenlar ishlamaydi; yangi vaqtinchalik parol bilan kirish', async () => {
+  test('admin yangi doimiy parol o\'rnatadi: token_version++, qulf ochiladi, eski parol/access/refresh ishlamaydi', async () => {
     const staff = await h.createStaff(admin.accessToken, { username: 'reset.user', roleName: 'Menejer' });
-    const old = await h.readyTokens(staff);
-    const res = await h.api().post(`/api/users/${staff.id}/reset-password`).set(h.bearer(admin.accessToken));
-    assert.equal(res.status, 200);
-    assert.equal(res.headers['cache-control'], 'no-store');
-    assert.match(res.body.temporaryPassword, /^[a-zA-Z0-9]{12}$/);
-    assert.equal(res.body.user.mustChangePassword, true);
+    const old = await h.tokenFor(staff);
+    const tv = async () => (await h.db.query('SELECT token_version FROM users WHERE id = $1', [staff.id])).rows[0].token_version;
+    const before = await tv();
+    await h.db.query("UPDATE users SET locked_until = NOW() + INTERVAL '10 minutes' WHERE id = $1", [staff.id]);
 
-    assert.equal((await h.api().get('/api/auth/me').set(h.bearer(old.accessToken))).status, 401);
+    const url = `/api/users/${staff.id}/password`;
+    const missing = await h.api().put(url).set(h.bearer(admin.accessToken)).send({});
+    assert.equal(missing.status, 400);
+    assert.equal(missing.body.error.code, 'WEAK_PASSWORD');
+    assert.equal(await tv(), before);
+
+    const res = await h.api().put(url).set(h.bearer(admin.accessToken)).send({ password: 'Yangi2026doimiy' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(Object.keys(res.body), ['user']);
+    assert.ok(!JSON.stringify(res.body).includes('Yangi2026doimiy'));
+    assert.equal(res.body.user.lockedUntil, null);
+    assert.equal(await tv(), before + 1);
+
+    const revoked = await h.api().get('/api/auth/me').set(h.bearer(old.accessToken));
+    assert.equal(revoked.status, 401);
+    assert.equal(revoked.body.error.code, 'TOKEN_REVOKED');
     assert.equal((await h.api().post('/api/auth/refresh').send({ refreshToken: old.refreshToken })).status, 401);
     assert.equal((await h.login(staff)).status, 401);
-    const fresh = await h.login({ username: staff.username, password: res.body.temporaryPassword });
-    assert.equal(fresh.status, 200);
-    assert.equal(fresh.body.mustChangePassword, true);
+    for (let i = 0; i < 2; i += 1) {
+      const fresh = await h.login({ username: staff.username, password: 'Yangi2026doimiy' });
+      assert.equal(fresh.status, 200);
+      assert.equal(fresh.body.mustChangePassword, undefined);
+    }
+    assert.equal(await tv(), before + 1);
   });
 
   test('refresh rotatsiyasi; eski refresh qayta ishlatilsa barcha sessiyalar bekor bo\'ladi', async () => {
     const staff = await h.createStaff(admin.accessToken, { username: 'rotate.user', roleName: 'Menejer' });
-    const first = await h.readyTokens(staff);
+    const first = await h.tokenFor(staff);
     const other = await h.tokenFor(staff);
 
     const r1 = await h.api().post('/api/auth/refresh').send({ refreshToken: first.refreshToken });
@@ -400,7 +425,7 @@ describe('sessiya', () => {
 
   test('bloklangan userning amaldagi access tokeni ham darhol 401', async () => {
     const staff = await h.createStaff(admin.accessToken, { username: 'block.user', roleName: 'Menejer' });
-    const s = await h.readyTokens(staff);
+    const s = await h.tokenFor(staff);
     assert.equal((await h.api().get('/api/auth/me').set(h.bearer(s.accessToken))).status, 200);
 
     const block = await h.api().patch(`/api/users/${staff.id}/status`).set(h.bearer(admin.accessToken)).send({ isActive: false });
@@ -477,7 +502,6 @@ describe('seed-admin', () => {
       // Oldingi testlardagi xatolar tufayli 'admin' uchun captcha talab qilinadi — bu ham to'g'ri xatti-harakat
       const fresh = await h.login({ username: 'admin', password: 'Tiklangan2026' }, await h.knownCaptcha());
       assert.equal(fresh.status, 200);
-      assert.equal(fresh.body.mustChangePassword, true);
 
       // --only-with-env: parol berilmasa hech narsa qilmaydi
       delete process.env.ADMIN_INITIAL_PASSWORD;

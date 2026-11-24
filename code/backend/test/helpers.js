@@ -28,7 +28,7 @@ const app = require('../src/app');
 const db = require('../src/config/db');
 const { hashAnswer } = require('../src/utils/captcha');
 
-// Parol o'zgarganda shu obyekt yangilanadi (readyTokens)
+// Parol doimiy: seed-admin qo'ygan parol bilan admin darhol to'liq ishlaydi
 const ADMIN = { username: 'admin', password: 'Boshlang1ch' };
 let ipSeq = 0;
 
@@ -61,20 +61,6 @@ async function tokenFor(creds) {
   return res.body;
 }
 
-let pwSeq = 0;
-/** Kiradi; vaqtinchalik parol bo'lsa — yangisiga almashtiradi (creds.password yangilanadi). Ishlaydigan tokenlar */
-async function readyTokens(creds) {
-  const s = await tokenFor(creds);
-  if (!s.mustChangePassword) return s;
-  pwSeq += 1;
-  const newPassword = `Yangi${pwSeq}parol${Date.now() % 1000}`;
-  const res = await api().post('/api/auth/change-password').set(bearer(s.accessToken))
-    .send({ currentPassword: creds.password, newPassword });
-  if (res.status !== 200) throw new Error(`change-password ${creds.username}: ${res.status} ${JSON.stringify(res.body)}`);
-  creds.password = newPassword;
-  return res.body;
-}
-
 const bearer = (token) => ({ Authorization: `Bearer ${token}` });
 
 /** Javobi ma'lum captcha (test bazaga to'g'ridan-to'g'ri yoziladi — ilovada "orqa eshik" yo'q) */
@@ -91,8 +77,8 @@ async function roleIdByName(name) {
   return rows[0].id;
 }
 
-/** Admin token bilan xodim yaratadi (vaqtinchalik parol bilan) -> { id, username, password } */
-async function createStaff(adminToken, { fullName = 'Test Xodim', username, roleName, password = 'Vaqtin4lik' }) {
+/** Admin token bilan xodim yaratadi (doimiy parol bilan) -> { id, username, password } */
+async function createStaff(adminToken, { fullName = 'Test Xodim', username, roleName, password = 'Doimiy2026' }) {
   const res = await api().post('/api/users').set(bearer(adminToken))
     .send({ fullName, username, password, roleId: await roleIdByName(roleName) });
   if (res.status !== 201) throw new Error(`createStaff: ${res.status} ${JSON.stringify(res.body)}`);
@@ -100,5 +86,5 @@ async function createStaff(adminToken, { fullName = 'Test Xodim', username, role
 }
 
 module.exports = {
-  app, db, api, newIp, setup, teardown, login, tokenFor, readyTokens, bearer, knownCaptcha, roleIdByName, createStaff, ADMIN,
+  app, db, api, newIp, setup, teardown, login, tokenFor, bearer, knownCaptcha, roleIdByName, createStaff, ADMIN,
 };

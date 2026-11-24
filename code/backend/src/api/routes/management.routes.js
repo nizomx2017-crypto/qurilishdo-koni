@@ -3,11 +3,10 @@
  * Kim nimani boshqarishi (ADMIN > DIRECTOR > MANAGER) service qatlamida ham tekshiriladi.
  *
  *   GET   /api/users                       ADMIN, DIRECTOR   ?search=&roleType=&isActive=&page=&limit=
- *   POST  /api/users                       ADMIN, DIRECTOR   { username, fullName, roleId, password? }
- *                                                            -> { user, temporaryPassword? } (berilmasa generatsiya)
+ *   POST  /api/users                       ADMIN, DIRECTOR   { username, fullName, roleId, password } -> { user }
  *   PATCH /api/users/:id                   ADMIN, DIRECTOR   { fullName?, username?, roleId? }
  *   PATCH /api/users/:id/status            ADMIN, DIRECTOR   { isActive }
- *   POST  /api/users/:id/reset-password    ADMIN, DIRECTOR   { password? } -> { user, temporaryPassword }
+ *   PUT   /api/users/:id/password          ADMIN, DIRECTOR   { password } -> { user }  (yangi doimiy parol)
  *   GET/POST /api/roles, PUT/DELETE /api/roles/:id           ADMIN, DIRECTOR
  *   PUT   /api/roles/:id/accesses          ADMIN, DIRECTOR   { accessIds: [] }
  *   GET   /api/accesses                    ADMIN, DIRECTOR   sahifalar bo'yicha guruhlangan
@@ -25,16 +24,10 @@ const { wrap, idOf } = require('./helpers');
 const router = express.Router();
 const managers = [authenticate, requireRoleType('ADMIN', 'DIRECTOR')];
 
-// Vaqtinchalik parol javobda bir marta qaytadi — hech qayerda keshlanmasin
-const noStore = (req, res, next) => {
-  res.set('Cache-Control', 'no-store');
-  next();
-};
-
 router.get('/users', managers, wrap(async (req, res) => {
   res.json(await users.list(req.user, req.query));
 }));
-router.post('/users', managers, noStore, wrap(async (req, res) => {
+router.post('/users', managers, wrap(async (req, res) => {
   res.status(201).json(await users.create(req.user, req.body));
 }));
 router.patch('/users/:id', managers, wrap(async (req, res) => {
@@ -43,8 +36,8 @@ router.patch('/users/:id', managers, wrap(async (req, res) => {
 router.patch('/users/:id/status', managers, wrap(async (req, res) => {
   res.json(await users.setStatus(req.user, idOf(req), req.body));
 }));
-router.post('/users/:id/reset-password', managers, noStore, wrap(async (req, res) => {
-  res.json(await users.resetPassword(req.user, idOf(req), req.body));
+router.put('/users/:id/password', managers, wrap(async (req, res) => {
+  res.json(await users.setPassword(req.user, idOf(req), req.body));
 }));
 
 router.get('/roles', managers, wrap(async (req, res) => {

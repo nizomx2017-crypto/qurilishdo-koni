@@ -8,8 +8,8 @@
  *  - shu username YOKI IP bo'yicha 15 daqiqada >=3 xato -> captcha majburiy;
  *  - har bir urinish login_attempts ga yoziladi.
  *
- * Vaqtinchalik parol (must_change_password): login muvaffaqiyatli, javobda mustChangePassword: true;
- * parol o'zgartirilmaguncha faqat /auth/me, /auth/change-password, /auth/logout ishlaydi.
+ * Parol DOIMIY: kirishda hech narsa o'zgarmaydi va qayta generatsiya qilinmaydi. Parolni faqat xodimning
+ * o'zi (/auth/change-password) yoki ADMIN/DIRECTOR (PUT /api/users/:id/password) almashtiradi.
  *
  * Sessiya: access JWT (15 daqiqa, token_version bilan) + refresh (7 kun, bazada sha256). Har refresh'da rotatsiya.
  * Bekor qilingan refresh qayta kelsa — o'g'irlik belgisi: userning barcha sessiyalari bekor qilinadi.
@@ -104,7 +104,6 @@ async function me(userId, client = db) {
     role: { id: user.roleId, name: user.roleName, type: user.roleType },
     fullAccess,
     accesses: rows.map((r) => r.code),
-    mustChangePassword: user.mustChangePassword,
   };
 }
 
@@ -168,15 +167,14 @@ async function login(body, meta = {}) {
   return {
     accessToken: signAccessToken(staff),
     refreshToken: session.refreshToken,
-    mustChangePassword: staff.mustChangePassword,
     user: await me(staff.id),
   };
 }
 
 /**
- * POST /api/auth/change-password { currentPassword, newPassword }
- * Muvaffaqiyatda: must_change_password = false, token_version++ (barcha eski access tokenlar o'ladi),
- * barcha refresh tokenlar bekor, yangi token juftligi qaytadi.
+ * POST /api/auth/change-password { currentPassword, newPassword } — xodim o'z parolini ixtiyoriy almashtiradi.
+ * Muvaffaqiyatda: token_version++ (barcha eski access tokenlar o'ladi), barcha refresh tokenlar bekor,
+ * shu qurilma uchun yangi token juftligi qaytadi.
  */
 async function changePassword(user, body, meta = {}) {
   const b = body && typeof body === 'object' ? body : {};
@@ -201,7 +199,7 @@ async function changePassword(user, body, meta = {}) {
 
   return db.withTransaction(async (client) => {
     await client.query(
-      `UPDATE users SET password_hash = $1, must_change_password = FALSE, password_changed_at = NOW(),
+      `UPDATE users SET password_hash = $1, password_changed_at = NOW(),
          token_version = token_version + 1, updated_at = NOW()
        WHERE id = $2`,
       [newHash, user.id]
@@ -212,7 +210,6 @@ async function changePassword(user, body, meta = {}) {
     return {
       accessToken: signAccessToken(fresh),
       refreshToken: session.refreshToken,
-      mustChangePassword: false,
       user: await me(user.id, client),
     };
   });
@@ -252,7 +249,6 @@ async function refresh(body, meta = {}) {
     return {
       accessToken: signAccessToken(staff),
       refreshToken: next.refreshToken,
-      mustChangePassword: staff.mustChangePassword,
     };
   });
 
