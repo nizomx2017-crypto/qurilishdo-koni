@@ -1,21 +1,21 @@
 /**
  * Boshlang'ich admin:  npm run db:seed-admin [-- --reset] [-- --only-with-env]
  *   ADMIN_USERNAME         — username (bo'sh bo'lsa: admin)
- *   ADMIN_INITIAL_PASSWORD — vaqtinchalik parol (kamida 8 belgi, harf + raqam). Bo'sh bo'lsa tasodifiy
- *                            parol generatsiya qilinadi va konsolga BIR MARTA chiqariladi — darhol saqlab oling.
+ *   ADMIN_INITIAL_PASSWORD — admin paroli (kamida 8 belgi, harf + raqam). MAJBURIY: skript tasodifiy parol
+ *                            yaratmaydi (aks holda parol loglar orasida yo'qolib, admin kira olmay qoladi).
  *
  *   (flagsiz)        shu username bilan xodim bor bo'lsa — hech narsa o'zgartirilmaydi;
- *   --reset          bor bo'lsa — parolini env'dagi (yoki yangi generatsiya qilingan) parolga almashtiradi,
+ *   --reset          bor bo'lsa — parolini env'dagi parolga almashtiradi,
  *                    must_change_password = true, qulf olinadi, faollashtiriladi, barcha sessiyalar yopiladi;
- *   --only-with-env  ADMIN_INITIAL_PASSWORD berilmagan bo'lsa hech narsa qilmaydi (Render start'i uchun —
- *                    generatsiya qilingan parol logga tushmasligi uchun).
+ *   --only-with-env  ADMIN_INITIAL_PASSWORD berilmagan bo'lsa xato emas, shunchaki hech narsa qilmaydi
+ *                    (Render start'i va db:init uchun).
  * Har holda admin birinchi kirishda parolni o'zgartirishi shart. Bazada faqat bcrypt hash saqlanadi.
  */
 require('dotenv').config();
 const { Client } = require('pg');
 const { connectionConfig } = require('../src/config/db');
 const {
-  normalizeUsername, isValidUsername, passwordProblem, generatePassword, hashPassword,
+  normalizeUsername, isValidUsername, passwordProblem, hashPassword,
 } = require('../src/utils/password');
 
 async function seedAdmin(client, { reset = false, onlyWithEnv = false, log = console.log } = {}) {
@@ -23,10 +23,6 @@ async function seedAdmin(client, { reset = false, onlyWithEnv = false, log = con
   if (!isValidUsername(username)) throw new Error('ADMIN_USERNAME: 3–32 belgi, faqat a-z, 0-9, _ va .');
 
   const given = process.env.ADMIN_INITIAL_PASSWORD || '';
-  if (onlyWithEnv && !given) {
-    log('ℹ️  ADMIN_INITIAL_PASSWORD berilmagan — admin yaratilmadi (--only-with-env)');
-    return null;
-  }
   if (given) {
     const problem = passwordProblem(given, username);
     if (problem) throw new Error(`ADMIN_INITIAL_PASSWORD: ${problem}`);
@@ -37,8 +33,17 @@ async function seedAdmin(client, { reset = false, onlyWithEnv = false, log = con
     log(`ℹ️  "${username}" allaqachon mavjud — o'zgartirilmadi (parolni almashtirish: npm run db:seed-admin -- --reset)`);
     return null;
   }
+  if (!given) {
+    if (onlyWithEnv) {
+      log(`⚠️  ADMIN_INITIAL_PASSWORD bo'sh — admin ${existing ? "o'zgartirilmadi" : 'yaratilmadi'}. `
+        + '.env ga parol yozing va: npm run db:seed-admin' + (existing ? ' -- --reset' : ''));
+      return null;
+    }
+    throw new Error('ADMIN_INITIAL_PASSWORD .env da berilmagan. Parol yozing (kamida 8 belgi, harf + raqam) '
+      + `va qayta ishga tushiring: npm run db:seed-admin${existing ? ' -- --reset' : ''}`);
+  }
 
-  const password = given || generatePassword();
+  const password = given;
   const passwordHash = await hashPassword(password);
 
   if (existing) {
@@ -68,8 +73,7 @@ async function seedAdmin(client, { reset = false, onlyWithEnv = false, log = con
     log(`✅ Admin yaratildi. Username: ${username}`);
   }
 
-  if (given) log('🔑 Parol: ADMIN_INITIAL_PASSWORD dagi qiymat. Birinchi kirishda uni almashtirasiz.');
-  else log(`🔑 Vaqtinchalik parol: ${password}   <- faqat hozir ko'rsatiladi, saqlab oling`);
+  log('🔑 Parol: ADMIN_INITIAL_PASSWORD dagi qiymat. Birinchi kirishda uni almashtirasiz.');
   return { username, password, reset: Boolean(existing) };
 }
 

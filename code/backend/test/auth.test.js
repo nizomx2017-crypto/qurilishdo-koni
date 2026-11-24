@@ -418,6 +418,42 @@ describe('sessiya', () => {
 });
 
 describe('seed-admin', () => {
+  // Regressiya: bo'sh ADMIN_INITIAL_PASSWORD bilan tasodifiy parol yaratilib, loglarda yo'qolib ketardi —
+  // admin "Username yoki parol noto'g'ri" deb kira olmasdi.
+  test('ADMIN_INITIAL_PASSWORD bo\'sh — tasodifiy parol yaratilmaydi: yaratish/--reset xato beradi, hash o\'zgarmaydi', async () => {
+    const client = new Client(connectionConfig());
+    await client.connect();
+    const prevPassword = process.env.ADMIN_INITIAL_PASSWORD;
+    const prevUsername = process.env.ADMIN_USERNAME;
+    try {
+      const hashOf = async (u) => (await h.db.query('SELECT password_hash FROM users WHERE username = $1', [u])).rows[0];
+      delete process.env.ADMIN_INITIAL_PASSWORD;
+
+      // Yangi admin: xato, hech kim yaratilmaydi; onlyWithEnv (db:init, Render) — null, xatosiz
+      process.env.ADMIN_USERNAME = 'yangi.admin';
+      await assert.rejects(seedAdmin(client, { log: () => {} }), /ADMIN_INITIAL_PASSWORD/);
+      assert.equal(await seedAdmin(client, { onlyWithEnv: true, log: () => {} }), null);
+      assert.equal(await hashOf('yangi.admin'), undefined);
+
+      // Mavjud admin --reset: xato, parol o'zgarmaydi
+      process.env.ADMIN_USERNAME = 'admin';
+      const before = (await hashOf('admin')).password_hash;
+      await assert.rejects(seedAdmin(client, { reset: true, log: () => {} }), /ADMIN_INITIAL_PASSWORD/);
+      assert.equal((await hashOf('admin')).password_hash, before);
+
+      // Env'dagi parol bilan yaratilgan admin aynan shu parol bilan kiradi
+      process.env.ADMIN_USERNAME = 'yangi.admin';
+      process.env.ADMIN_INITIAL_PASSWORD = 'EnvParol2026';
+      const created = await seedAdmin(client, { log: () => {} });
+      assert.equal(created.password, 'EnvParol2026');
+      assert.equal((await h.login({ username: 'Yangi.Admin', password: 'EnvParol2026' })).status, 200);
+    } finally {
+      process.env.ADMIN_INITIAL_PASSWORD = prevPassword;
+      process.env.ADMIN_USERNAME = prevUsername;
+      await client.end();
+    }
+  });
+
   test('flagsiz — mavjud adminni o\'zgartirmaydi; --reset — parolni almashtiradi va sessiyalarni yopadi', async () => {
     const client = new Client(connectionConfig());
     await client.connect();

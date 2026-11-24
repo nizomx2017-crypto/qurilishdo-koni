@@ -49,7 +49,8 @@ async function resetDatabase({ log = console.log, withAdmin = true } = {}) {
       log(`✔ ${path.relative(dbDir, file)}`);
     }
     await runMigrations(client, log);
-    if (withAdmin) await seedAdmin(client, { log });
+    // ADMIN_INITIAL_PASSWORD bo'sh bo'lsa admin yaratilmaydi (ogohlantirish chiqadi), baza baribir tayyor
+    if (withAdmin) await seedAdmin(client, { log, onlyWithEnv: true });
   } finally {
     await client.end();
   }
