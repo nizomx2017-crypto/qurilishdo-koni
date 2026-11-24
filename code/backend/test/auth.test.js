@@ -517,6 +517,46 @@ describe('seed-admin', () => {
   });
 });
 
+describe('seed-admin --reset', () => {
+  test('qulflangan/bloklangan admin: --reset qulfni ochadi, env paroli doimiy ishlaydi, sessiyalar yopiladi', async () => {
+    const client = new Client(connectionConfig());
+    await client.connect();
+    const prev = process.env.ADMIN_INITIAL_PASSWORD;
+    try {
+      const row = async () => (await h.db.query(
+        "SELECT is_active, failed_attempts, locked_until, token_version FROM users WHERE username = 'admin'")).rows[0];
+      await h.db.query(
+        "UPDATE users SET failed_attempts = 4, locked_until = NOW() + INTERVAL '15 minutes', is_active = FALSE WHERE username = 'admin'"
+      );
+      const before = await row();
+      process.env.ADMIN_INITIAL_PASSWORD = 'Qulfdan2026';
+      assert.equal((await h.login({ username: 'admin', password: 'Qulfdan2026' }, await h.knownCaptcha())).status, 423);
+
+      const res = await seedAdmin(client, { reset: true, log: () => {} });
+      assert.equal(res.reset, true);
+      const after = await row();
+      assert.equal(after.is_active, true);
+      assert.equal(after.failed_attempts, 0);
+      assert.equal(after.locked_until, null);
+      assert.equal(after.token_version, before.token_version + 1);
+      assert.equal((await h.db.query(
+        "SELECT COUNT(*)::int AS n FROM refresh_tokens rt JOIN users u ON u.id = rt.user_id WHERE u.username = 'admin' AND rt.revoked_at IS NULL"
+      )).rows[0].n, 0);
+
+      // Doimiy: bir necha marta kiriladi, hech narsa o'zgarmaydi va to'liq huquq bilan ishlaydi
+      for (let i = 0; i < 3; i += 1) {
+        const s = await h.login({ username: 'admin', password: 'Qulfdan2026' }, await h.knownCaptcha());
+        assert.equal(s.status, 200, JSON.stringify(s.body));
+        assert.equal((await h.api().get('/api/users').set(h.bearer(s.body.accessToken))).status, 200);
+      }
+      assert.equal((await row()).token_version, after.token_version);
+    } finally {
+      process.env.ADMIN_INITIAL_PASSWORD = prev;
+      await client.end();
+    }
+  });
+});
+
 describe('migratsiya 004', () => {
   test('must_change_password ustuni yo\'q; 004 qayta bajarilsa xato bermaydi, parollar o\'zgarmaydi', async () => {
     const fs = require('fs');

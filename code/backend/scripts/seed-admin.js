@@ -5,11 +5,12 @@
  *                            yaratmaydi (aks holda parol loglar orasida yo'qolib, admin kira olmay qoladi).
  *
  *   (flagsiz)        shu username bilan xodim bor bo'lsa — hech narsa o'zgartirilmaydi;
- *   --reset          bor bo'lsa — parolini env'dagi parolga almashtiradi,
- *                    must_change_password = true, qulf olinadi, faollashtiriladi, barcha sessiyalar yopiladi;
+ *   --reset          bor bo'lsa — qulf ochiladi (failed_attempts = 0, locked_until = NULL), faollashtiriladi,
+ *                    parol env'dagi parolga almashtiriladi, token_version++ va barcha sessiyalar yopiladi;
  *   --only-with-env  ADMIN_INITIAL_PASSWORD berilmagan bo'lsa xato emas, shunchaki hech narsa qilmaydi
  *                    (Render start'i va db:init uchun).
- * Har holda admin birinchi kirishda parolni o'zgartirishi shart. Bazada faqat bcrypt hash saqlanadi.
+ * Parol DOIMIY: kirishda almashtirish talab qilinmaydi (xohlasa panelda o'zi almashtiradi).
+ * Bazada faqat bcrypt hash saqlanadi; parol konsolga chiqarilmaydi.
  */
 require('dotenv').config();
 const { Client } = require('pg');
@@ -61,7 +62,7 @@ async function seedAdmin(client, { reset = false, onlyWithEnv = false, log = con
       await client.query('ROLLBACK');
       throw err;
     }
-    log(`✅ "${username}" paroli almashtirildi, barcha sessiyalar yopildi.`);
+    log(`✅ "${username}": qulf ochildi, parol almashtirildi, barcha sessiyalar yopildi.`);
   } else {
     const role = (await client.query("SELECT id FROM roles WHERE type = 'ADMIN' ORDER BY id LIMIT 1")).rows[0];
     if (!role) throw new Error('ADMIN turidagi role topilmadi. Avval: npm run db:migrate');
@@ -73,7 +74,7 @@ async function seedAdmin(client, { reset = false, onlyWithEnv = false, log = con
     log(`✅ Admin yaratildi. Username: ${username}`);
   }
 
-  log('🔑 Parol: ADMIN_INITIAL_PASSWORD dagi qiymat. Birinchi kirishda uni almashtirasiz.');
+  log('🔑 Parol: .env dagi ADMIN_INITIAL_PASSWORD (doimiy). Kirish: /panel/login');
   return { username, password, reset: Boolean(existing) };
 }
 
