@@ -516,3 +516,23 @@ describe('seed-admin', () => {
     }
   });
 });
+
+describe('migratsiya 004', () => {
+  test('must_change_password ustuni yo\'q; 004 qayta bajarilsa xato bermaydi, parollar o\'zgarmaydi', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'database', 'migrations', '004_permanent_password.sql'), 'utf8');
+    const column = async () => (await h.db.query(
+      `SELECT 1 FROM information_schema.columns
+       WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'must_change_password'`
+    )).rowCount;
+    const hashes = async () => (await h.db.query('SELECT id, password_hash FROM users ORDER BY id')).rows;
+
+    assert.equal(await column(), 0);
+    const before = await hashes();
+    await h.db.query(sql);
+    await h.db.query(sql);
+    assert.equal(await column(), 0);
+    assert.deepEqual(await hashes(), before);
+  });
+});
