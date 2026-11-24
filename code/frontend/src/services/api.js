@@ -161,7 +161,8 @@ export const api = {
     create: (data) => authed('POST', '/users', data),
     update: (id, data) => authed('PATCH', `/users/${id}`, data),
     setStatus: (id, isActive) => authed('PATCH', `/users/${id}/status`, { isActive }),
-    resetPassword: (id, password) => authed('POST', `/users/${id}/reset-password`, password ? { password } : {}),
+    // Admin/direktor xodimga yangi doimiy parol o'rnatadi (xodimning sessiyalari yopiladi)
+    setPassword: (id, password) => authed('PUT', `/users/${id}/password`, { password }),
   },
   roles: {
     list: () => authed('GET', '/roles'),

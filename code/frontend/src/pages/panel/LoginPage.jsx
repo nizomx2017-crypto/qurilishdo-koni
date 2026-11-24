@@ -2,7 +2,7 @@
  * Xodimlar paneliga kirish: username + parol.
  *  - bir necha xatodan keyin server captcha talab qiladi (CAPTCHA_REQUIRED) — rasm shu yerda chiqadi;
  *  - akkaunt qulflangan bo'lsa qolgan vaqt ko'rsatiladi;
- *  - vaqtinchalik parol bilan kirilsa — darhol /panel/change-password;
+ *  - parol doimiy: kirishda hech narsa almashtirilmaydi, to'g'ridan-to'g'ri panelga o'tiladi;
  *  - yuborish davomida tugma o'chiq (ikki marta yuborilmaydi).
  */
 import { useEffect, useRef, useState } from 'react';
@@ -40,7 +40,7 @@ export default function PanelLoginPage() {
   }, [lockedFor]);
 
   if (user) {
-    return <Navigate to={user.mustChangePassword ? '/panel/change-password' : target} replace state={{ from: target }} />;
+    return <Navigate to={target} replace />;
   }
 
   async function submit(e) {
@@ -50,8 +50,8 @@ export default function PanelLoginPage() {
     setBusy(true);
     setMessage('');
     try {
-      const u = await login({ username: form.username.trim(), password: form.password, ...(needCaptcha ? captcha : {}) });
-      navigate(u.mustChangePassword ? '/panel/change-password' : target, { replace: true, state: { from: target } });
+      await login({ username: form.username.trim(), password: form.password, ...(needCaptcha ? captcha : {}) });
+      navigate(target, { replace: true });
     } catch (err) {
       setMessage(err.message);
       if (err.code === 'CAPTCHA_REQUIRED' || err.code === 'CAPTCHA_INVALID') setNeedCaptcha(true);
@@ -95,7 +95,7 @@ export default function PanelLoginPage() {
         )}
         {message && lockedFor <= 0 && <div className="form-error">{message}</div>}
         <button className="btn primary block" disabled={busy || lockedFor > 0}>{busy ? 'Kirilmoqda…' : 'Kirish'}</button>
-        <p className="dim small-text">Username va vaqtinchalik parolni administrator yoki direktor beradi. Parolingizni hech kimga aytmang.</p>
+        <p className="dim small-text">Username va parolni administrator yoki direktor beradi. Parolingizni hech kimga aytmang.</p>
       </form>
     </AuthCard>
   );

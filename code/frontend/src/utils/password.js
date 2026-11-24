@@ -1,4 +1,4 @@
-// Parol talablari (backend'dagi siyosat bilan bir xil — haqiqiy tekshiruv serverda) va vaqtinchalik parol generatsiyasi
+// Parol talablari (backend'dagi siyosat bilan bir xil — haqiqiy tekshiruv serverda) va parol generatsiyasi
 
 const MAX_BYTES = 72;
 
@@ -32,7 +32,7 @@ function randomIndex(max) {
   return buf[0] % max;
 }
 
-/** 12 belgili vaqtinchalik parol: har turdan kamida bittadan, o'xshash belgilar (0/O, 1/l/I) yo'q */
+/** "Generatsiya" tugmasi: 12 belgili doimiy parol, har turdan kamida bittadan, o'xshash belgilar (0/O, 1/l/I) yo'q */
 export function generatePassword(length = 12) {
   const pick = (set) => set[randomIndex(set.length)];
   const chars = [pick(LOWER), pick(UPPER), pick(DIGITS)];

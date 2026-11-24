@@ -5,7 +5,7 @@
  *     /mahsulot/:id       mahsulot sahifasi
  *     /savatcha           savatcha va buyurtma (ism, telefon, manzil shu yerda)
  *   Xodimlar paneli — /panel/* (username + parol), PanelLayout:
- *     /panel/login, /panel/change-password (vaqtinchalik parolda majburiy), /panel/buyurtmalar, /panel/mahsulotlar, /panel/kategoriyalar  — access bo'yicha
+ *     /panel/login, /panel/change-password (ixtiyoriy), /panel/buyurtmalar, /panel/mahsulotlar, /panel/kategoriyalar  — access bo'yicha
  *     /panel/users, /panel/roles  — ADMIN, DIRECTOR;  /panel/login-attempts — ADMIN
  * Sessiya tugasa faqat /panel/* sahifalari loginga qaytadi; ochiq sahifalar ishlashda davom etadi.
  */

@@ -1,6 +1,6 @@
 /**
- * Parolni o'zgartirish (har bir xodim uchun). Vaqtinchalik parol bilan kirilganda majburiy:
- * panelning boshqa sahifalari shu sahifaga qaytaradi. Talablar jonli ko'rsatiladi; haqiqiy tekshiruv serverda.
+ * Parolni o'zgartirish — xodimning IXTIYORIY amali (headerdagi "Parolni o'zgartirish"). Parol doimiy:
+ * hech qachon majburan almashtirilmaydi. Talablar jonli ko'rsatiladi; haqiqiy tekshiruv serverda.
  * Muvaffaqiyatda boshqa barcha qurilmalardagi sessiyalar yopiladi, joriy sessiya yangi tokenlar bilan davom etadi.
  */
 import { useRef, useState } from 'react';
@@ -12,7 +12,7 @@ import PasswordInput, { PasswordChecklist } from '../../components/forms/Passwor
 import { passwordChecks } from '../../utils/password';
 
 export default function ChangePasswordPage() {
-  const { user, isLoading, mustChangePassword, changePassword, logout } = useAuth();
+  const { user, isLoading, changePassword } = useAuth();
   const notify = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -56,16 +56,11 @@ export default function ChangePasswordPage() {
   return (
     <AuthCard
       title="Parolni o‘zgartirish"
-      footer={mustChangePassword
-        ? <button type="button" className="link-btn" onClick={() => logout().then(() => navigate('/panel/login'))}>Chiqish</button>
-        : <Link to="/panel">← Panelga qaytish</Link>}
+      footer={<Link to="/panel">← Panelga qaytish</Link>}
     >
-      {mustChangePassword && (
-        <div className="alert warn">Siz vaqtinchalik parol bilan kirdingiz. Davom etish uchun o‘z parolingizni o‘rnating.</div>
-      )}
       <form onSubmit={submit} className="stack">
         <input type="text" autoComplete="username" value={user.username} readOnly hidden />
-        <Field label={mustChangePassword ? 'Vaqtinchalik (joriy) parol' : 'Joriy parol'} error={errors.currentPassword} required>
+        <Field label="Joriy parol" error={errors.currentPassword} required>
           <PasswordInput value={form.currentPassword} onChange={set('currentPassword')} autoComplete="current-password" maxLength={128} required />
         </Field>
         <Field label="Yangi parol" error={errors.newPassword} required>

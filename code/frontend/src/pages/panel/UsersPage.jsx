@@ -1,7 +1,8 @@
 /**
- * Xodimlar (ADMIN, DIRECTOR): ro'yxat, qidiruv, yaratish, tahrirlash, bloklash/faollashtirish, parolni tiklash.
- *  - yaratishda vaqtinchalik parol kiritiladi yoki "Generatsiya" (12 belgi); xodim birinchi kirishda uni almashtiradi;
- *  - vaqtinchalik parol saqlangandan keyin modal oynada BIR MARTA ko'rsatiladi ("Nusxa olish" bilan);
+ * Xodimlar (ADMIN, DIRECTOR): ro'yxat, qidiruv, yaratish, tahrirlash, bloklash/faollashtirish, parolni o'zgartirish.
+ *  - yaratishda DOIMIY parol yoziladi yoki "Generatsiya" (12 belgi) qilinadi — xodim shu parol bilan har doim kiradi;
+ *  - "Parolni o'zgartirish": xodimga yangi doimiy parol o'rnatiladi, uning barcha sessiyalari yopiladi;
+ *  - saqlangandan keyin kirish ma'lumotlari modal oynada ko'rsatiladi ("Nusxa olish" bilan);
  *  - DIRECTOR role tanlovida faqat MANAGER rollari (server "manageable" ni o'zi hisoblaydi va har amalda tekshiradi).
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -12,13 +13,70 @@ import { formatDate } from '../../utils/format';
 import { generatePassword, passwordChecks } from '../../utils/password';
 import Modal from '../../components/modals/Modal';
 import ConfirmDialog from '../../components/modals/ConfirmDialog';
-import TempPasswordModal from '../../components/modals/TempPasswordModal';
+import CredentialsModal from '../../components/modals/CredentialsModal';
 import PasswordInput, { PasswordChecklist } from '../../components/forms/PasswordInput';
 import Pagination from '../../components/tables/Pagination';
 
 const TYPE_LABEL = { ADMIN: 'Administrator', DIRECTOR: 'Direktor', MANAGER: 'Menejer' };
 const TYPE_TONE = { ADMIN: 'bad', DIRECTOR: 'warn', MANAGER: 'info' };
 const USERNAME_PATTERN = '[a-zA-Z0-9_.]{3,32}';
+
+/** Parol maydoni: qo'lda yoziladi yoki "Generatsiya"; talablar jonli ko'rsatiladi */
+function PasswordField({ label, value, onChange, checks, error, hint }) {
+  return (
+    <div className={`field ${error ? 'has-error' : ''}`}>
+      <span>{label}<i className="req">*</i></span>
+      <div className="row-gap">
+        <PasswordInput value={value} onChange={(e) => onChange(e.target.value)} autoComplete="new-password" maxLength={128} required />
+        <button type="button" className="btn ghost small" onClick={() => onChange(generatePassword())}>Generatsiya</button>
+      </div>
+      <PasswordChecklist checks={checks} />
+      {hint && <small className="dim">{hint}</small>}
+      {error && <small>{error}</small>}
+    </div>
+  );
+}
+
+/** Admin/direktor xodimga yangi doimiy parol o'rnatadi */
+function SetPasswordModal({ user, onClose, onSaved }) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const checks = passwordChecks(password, user.username);
+  const valid = checks.every((c) => c.ok);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (saving || !valid) return;
+    setSaving(true);
+    setError('');
+    try {
+      const res = await api.users.setPassword(user.id, password);
+      onSaved({ user: res.user, password });
+    } catch (err) {
+      setError(err.details?.password || err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title={`Parolni o‘zgartirish: ${user.fullName}`} onClose={onClose} width={500}>
+      <form onSubmit={submit}>
+        <div className="modal-body stack">
+          <input type="text" autoComplete="username" value={user.username} readOnly hidden />
+          <PasswordField label="Yangi doimiy parol" value={password} onChange={(v) => { setPassword(v); setError(''); }}
+            checks={checks} error={error} />
+          <div className="alert warn">Eski parol darhol ishlamay qoladi va xodimning barcha ochiq sessiyalari yopiladi.</div>
+        </div>
+        <div className="modal-foot">
+          <button type="button" className="btn ghost" onClick={onClose}>Bekor qilish</button>
+          <button type="submit" className="btn primary" disabled={saving || !valid}>{saving ? 'Saqlanmoqda…' : 'Parolni saqlash'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function UserForm({ user, roles, onClose, onSaved }) {
   const isEdit = Boolean(user);
@@ -53,7 +111,7 @@ function UserForm({ user, roles, onClose, onSaved }) {
         onSaved({ user: await api.users.update(user.id, payload) }, true);
       } else {
         const res = await api.users.create(payload);
-        onSaved({ user: res.user, temporaryPassword: res.temporaryPassword || values.password }, false);
+        onSaved({ user: res.user, password: values.password }, false);
       }
     } catch (err) {
       setMessage(err.message);
@@ -91,17 +149,9 @@ function UserForm({ user, roles, onClose, onSaved }) {
             {errors.roleId && <small>{errors.roleId}</small>}
           </label>
           {!isEdit && (
-            <div className={`field ${errors.password ? 'has-error' : ''}`}>
-              <span>Vaqtinchalik parol<i className="req">*</i></span>
-              <div className="row-gap">
-                <PasswordInput value={values.password} onChange={set('password')} autoComplete="new-password" maxLength={128} required />
-                <button type="button" className="btn ghost small"
-                  onClick={() => setValues((v) => ({ ...v, password: generatePassword() }))}>Generatsiya</button>
-              </div>
-              <PasswordChecklist checks={checks} />
-              <small className="dim">Xodim birinchi kirishda o‘z parolini o‘rnatadi.</small>
-              {errors.password && <small>{errors.password}</small>}
-            </div>
+            <PasswordField label="Parol" value={values.password} checks={checks} error={errors.password}
+              onChange={(v) => { setValues((x) => ({ ...x, password: v })); setErrors((er) => ({ ...er, password: undefined })); }}
+              hint="Parol doimiy: xodim shu parol bilan har doim kiradi (xohlasa o‘zi almashtira oladi)." />
           )}
         </div>
         {message && <div className="form-error">{message}</div>}
@@ -117,7 +167,6 @@ function UserForm({ user, roles, onClose, onSaved }) {
 function statusBadge(u) {
   if (!u.isActive) return <span className="badge tone-muted">Bloklangan</span>;
   if (u.lockedUntil) return <span className="badge tone-warn" title={`${formatDate(u.lockedUntil)} gacha`}>Qulflangan</span>;
-  if (u.mustChangePassword) return <span className="badge tone-info" title="Vaqtinchalik parol — birinchi kirishda almashtiradi">Faol · vaqtinchalik parol</span>;
   return <span className="badge tone-ok">Faol</span>;
 }
 
@@ -130,8 +179,9 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null);   // null | 'new' | user
-  const [confirm, setConfirm] = useState(null);   // { kind: 'status' | 'reset', user }
-  const [shown, setShown] = useState(null);       // { user, password } — bir marta
+  const [confirm, setConfirm] = useState(null);   // { user } — bloklash/faollashtirish
+  const [passwordFor, setPasswordFor] = useState(null); // user — yangi doimiy parol o'rnatish
+  const [shown, setShown] = useState(null);       // { user, password, title } — kirish ma'lumotlari
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -153,24 +203,26 @@ export default function UsersPage() {
     return () => clearTimeout(t);
   }, [searchText]);
 
-  const onSaved = ({ user, temporaryPassword }, isEdit) => {
+  const onSaved = ({ user, password }, isEdit) => {
     setEditing(null);
     if (isEdit) notify(`${user.fullName} saqlandi`);
-    else setShown({ user, password: temporaryPassword });
+    else setShown({ user, password, title: 'Xodim yaratildi' });
+    load();
+  };
+
+  const onPasswordSet = ({ user, password }) => {
+    setPasswordFor(null);
+    notify(`${user.fullName}: yangi parol o‘rnatildi, sessiyalari yopildi`);
+    setShown({ user, password, title: 'Yangi parol' });
     load();
   };
 
   const runConfirm = async () => {
-    const { kind, user } = confirm;
+    const { user } = confirm;
     setBusy(true);
     try {
-      if (kind === 'status') {
-        await api.users.setStatus(user.id, !user.isActive);
-        notify(user.isActive ? `${user.fullName} bloklandi` : `${user.fullName} faollashtirildi`);
-      } else {
-        const res = await api.users.resetPassword(user.id);
-        setShown({ user: res.user, password: res.temporaryPassword });
-      }
+      await api.users.setStatus(user.id, !user.isActive);
+      notify(user.isActive ? `${user.fullName} bloklandi` : `${user.fullName} faollashtirildi`);
       load();
     } catch (e) {
       notify(e.message, 'bad');
@@ -215,12 +267,12 @@ export default function UsersPage() {
                   <td className="right actions">
                     {u.manageable && <button className="btn ghost small" onClick={() => setEditing(u)}>Tahrirlash</button>}
                     {u.manageable && !u.isSelf && (
-                      <button className={`btn small ${u.isActive ? 'ghost danger-text' : 'primary'}`} onClick={() => setConfirm({ kind: 'status', user: u })}>
+                      <button className={`btn small ${u.isActive ? 'ghost danger-text' : 'primary'}`} onClick={() => setConfirm({ user: u })}>
                         {u.isActive ? 'Bloklash' : 'Faollashtirish'}
                       </button>
                     )}
                     {u.manageable && !u.isSelf && (
-                      <button className="btn ghost small" onClick={() => setConfirm({ kind: 'reset', user: u })}>Parolni tiklash</button>
+                      <button className="btn ghost small" onClick={() => setPasswordFor(u)}>Parolni o‘zgartirish</button>
                     )}
                     {u.isSelf && <Link className="btn ghost small" to="/panel/change-password">Parolni o‘zgartirish</Link>}
                   </td>
@@ -242,20 +294,20 @@ export default function UsersPage() {
 
       {confirm && (
         <ConfirmDialog
-          title={confirm.kind === 'reset' ? 'Parolni tiklash' : (confirm.user.isActive ? 'Xodimni bloklash' : 'Xodimni faollashtirish')}
-          confirmText={confirm.kind === 'reset' ? 'Ha, tiklash' : (confirm.user.isActive ? 'Ha, bloklash' : 'Ha, faollashtirish')}
-          text={confirm.kind === 'reset'
-            ? `${confirm.user.fullName} uchun yangi vaqtinchalik parol yaratiladi. Eski parol darhol ishlamay qoladi va barcha sessiyalari yopiladi.`
-            : confirm.user.isActive
-              ? `${confirm.user.fullName} panelga kira olmaydi, ochiq sessiyalari darhol yopiladi.`
-              : `${confirm.user.fullName} yana panelga kira oladi (qulf ham olinadi).`}
+          title={confirm.user.isActive ? 'Xodimni bloklash' : 'Xodimni faollashtirish'}
+          confirmText={confirm.user.isActive ? 'Ha, bloklash' : 'Ha, faollashtirish'}
+          text={confirm.user.isActive
+            ? `${confirm.user.fullName} panelga kira olmaydi, ochiq sessiyalari darhol yopiladi.`
+            : `${confirm.user.fullName} yana panelga kira oladi (qulf ham olinadi).`}
           onConfirm={runConfirm}
           onCancel={() => setConfirm(null)}
           busy={busy}
         />
       )}
 
-      {shown && <TempPasswordModal user={shown.user} password={shown.password} onClose={() => setShown(null)} />}
+      {passwordFor && <SetPasswordModal user={passwordFor} onClose={() => setPasswordFor(null)} onSaved={onPasswordSet} />}
+
+      {shown && <CredentialsModal user={shown.user} password={shown.password} title={shown.title} onClose={() => setShown(null)} />}
     </>
   );
 }

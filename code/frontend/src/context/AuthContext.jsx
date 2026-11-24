@@ -1,8 +1,8 @@
 /**
  * Xodim sessiyasi — butun ilova uchun bitta joyda.
- *   user, accesses, fullAccess, roleType, mustChangePassword, isLoading,
+ *   user, accesses, fullAccess, roleType, isLoading,
  *   login(), logout(), changePassword(), hasAccess(code), hasRoleType(...types)
- * mustChangePassword — vaqtinchalik parol bilan kirilgan: panel faqat parolni o'zgartirish sahifasini ochadi.
+ * Parol doimiy: kirishda hech narsa almashtirilmaydi; changePassword() — xodimning ixtiyoriy amali.
  * Bu faqat ko'rinish uchun (menyu va tugmalarni yashirish): haqiqiy tekshiruv har doim backendda.
  * Huquqlar oyna fokusga qaytganda qayta olinadi — direktor o'zgartirsa menyu ham yangilanadi.
  */
@@ -81,20 +81,18 @@ export function AuthProvider({ children }) {
     const accesses = user?.accesses || [];
     const fullAccess = Boolean(user?.fullAccess);
     const roleType = user?.role?.type || null;
-    const mustChangePassword = Boolean(user?.mustChangePassword);
     return {
       user,
       accesses,
       fullAccess,
       roleType,
-      mustChangePassword,
       isLoading,
       login,
       logout,
       changePassword,
       refreshMe: loadMe,
-      hasAccess: (code) => Boolean(user) && !mustChangePassword && (fullAccess || accesses.includes(code)),
-      hasRoleType: (...types) => Boolean(user) && !mustChangePassword && types.includes(roleType),
+      hasAccess: (code) => Boolean(user) && (fullAccess || accesses.includes(code)),
+      hasRoleType: (...types) => Boolean(user) && types.includes(roleType),
     };
   }, [user, isLoading, login, logout, changePassword, loadMe]);
 
