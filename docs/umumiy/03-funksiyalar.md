@@ -6,7 +6,7 @@ Bu hujjat birinchi versiyada bo‘lishi shart funksiyalarni sanaydi.
 - Mahsulot nomi bo‘yicha qidiruv.
 - Savatchaga qo‘shish, miqdorni o‘zgartirish va olib tashlash (ro‘yxatdan o‘tmasdan).
 - Buyurtma berish: ism, telefon, manzil va captcha; mijozga buyurtma raqami ko‘rsatiladi.
-- Xodimlar paneliga username + parol bilan kirish; vaqtinchalik parol birinchi kirishda almashtiriladi.
+- Xodimlar paneliga username + doimiy parol bilan kirish; parolni xodim o‘zi ixtiyoriy, Administrator/Direktor esa xodimlar sahifasida almashtiradi.
 - Xodimning kategoriya va mahsulotlarni qo‘shishi, tahrirlashi, arxivlashi hamda o‘chirishi (huquqi bo‘lsa).
 - Xodimning buyurtmalar ro‘yxatini ko‘rishi va holatini o‘zgartirishi (huquqi bo‘lsa).
 - Administrator va Direktorning xodimlar, rollar va huquqlarni boshqarishi.

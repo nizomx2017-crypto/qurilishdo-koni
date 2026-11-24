@@ -2,7 +2,7 @@
 # Render: New -> Blueprint -> shu repozitoriyni tanlang. Maxfiy qiymatlar (sync: false) Render panelida so'raladi.
 # Har ishga tushishda bajarilmagan migratsiyalar qo'llanadi (db:migrate — hech narsa o'chirmaydi, idempotent).
 # Boshlang'ich admin: ADMIN_INITIAL_PASSWORD berilgan bo'lsagina yaratiladi (--only-with-env) — parol
-# hech qachon logga chiqmaydi. Admin birinchi kirishda parolni o'zgartiradi; keyin bu env'ni o'chiring.
+# hech qachon logga chiqmaydi va doimiy. Mavjud admin o'zgartirilmaydi.
 services:
   - type: web
     name: qurilishdokoni-api
