@@ -8,6 +8,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    allowedHosts: ['.jnsavdo.uz'],
     proxy: {
       '/api': process.env.VITE_PROXY_TARGET || 'http://localhost:5000',
     },
