@@ -3,12 +3,13 @@ const rateLimit = require('express-rate-limit');
 
 const WINDOW = 15 * 60 * 1000;
 
-const limiter = (limit, message) => rateLimit({
+const limiter = (limit, message, extra = {}) => rateLimit({
   windowMs: WINDOW,
   limit,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   handler: (req, res) => res.status(429).json({ error: { code: 'TOO_MANY_REQUESTS', message } }),
+  ...extra,
 });
 
 module.exports = {
@@ -22,4 +23,7 @@ module.exports = {
   refresh: limiter(60, 'Juda ko\'p so\'rov. Birozdan keyin urinib ko\'ring'),
   // Mijozning ochiq buyurtma formasi: 15 daqiqada 10 ta
   publicOrder: limiter(10, 'Juda ko\'p buyurtma yuborildi. Birozdan keyin urinib ko\'ring'),
+  // Telegram webhook: to'g'ri secret bilan kelgan so'rovlar (Telegram'ning o'zi) HISOBLANMAYDI va bloklanmaydi;
+  // noto'g'ri secret bilan (secret'ni taxmin qilish) — 15 daqiqada 30 ta
+  telegramInvalid: (isValid) => limiter(30, 'Juda ko\'p so\'rov. Birozdan keyin urinib ko\'ring', { skip: isValid }),
 };

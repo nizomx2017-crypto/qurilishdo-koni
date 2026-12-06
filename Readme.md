@@ -143,6 +143,9 @@ Boshqa API’ni tekshirish: `API_URL=https://.../api npm run test:smoke`.
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | lokalda | `DATABASE_URL` bo‘lmasa ishlatiladi |
 | `NODE_ENV` | yo‘q | `production` |
 | `PORT` | yo‘q | Standart `5000` (Render o‘zi beradi) |
+| `TELEGRAM_BOT_TOKEN` | yo‘q | Telegram bot tokeni (BotFather). Bo‘sh bo‘lsa bot o‘chiq |
+| `TELEGRAM_WEBHOOK_SECRET` | yo‘q | Webhook secret (`A-Z a-z 0-9 _ -`, 1–256). Bo‘sh bo‘lsa webhook 403 qaytaradi |
+| `TELEGRAM_ADMIN_CHAT_IDS` | yo‘q | Bildirishnoma oladigan chat ID'lar, vergul bilan (botga `/start` yozib bilinadi) |
 
 Majburiy qiymat yetishmasa server ishga tushmaydi va nima yetishmayotganini aniq yozadi.
 
@@ -166,6 +169,7 @@ Barcha javoblar JSON. Panel so‘rovlarida header: `Authorization: Bearer <acces
 | GET  | `/api/products/:id` | bitta mahsulot |
 | GET  | `/api/auth/captcha` | `{ captchaId, svg }` |
 | POST | `/api/orders` | `{ customer_name, phone, address, note?, items: [{ product_id, quantity }], captchaId, captchaAnswer }` |
+| POST | `/api/telegram/webhook` | faqat Telegram: `X-Telegram-Bot-Api-Secret-Token` sarlavhasi `TELEGRAM_WEBHOOK_SECRET` ga teng bo‘lmasa `403`. Buyruqlar: `/start`, `/buyurtmalar` |
 
 Katalogda faqat faol kategoriyadagi faol mahsulotlar va faqat mijozga kerakli maydonlar qaytadi.
 Buyurtma **bitta tranzaksiyada**: mahsulot qatorlari qulflanadi (`FOR UPDATE`), narx va nom **bazadan** olinadi

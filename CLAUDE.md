@@ -28,3 +28,14 @@ Hisobotni README yoki eski xulosaga ko‘r-ko‘rona tayanib bermang: ishchi dar
 - Yangilash tartibi: o‘zgarishlarni GitHub'ga push qilish → serverda `bash ~/deploy.sh`.
 - Backup: har kuni soat 03:30 da, `~/backups` papkasiga.
 - Bazaga ta’sir qiladigan buyruqlar (`db:init`, `DROP`, `DELETE` va h.k.) serverda faqat loyiha egasining aniq ruxsati bilan bajariladi.
+
+## Telegram bot
+
+- Webhook usulida, tashqi kutubxonasiz (Node'ning o‘zidagi `fetch`). Kod: `code/backend/src/modules/telegram/` (servis) va `code/backend/src/api/routes/telegram.routes.js` (`POST /api/telegram/webhook`).
+- `.env` (ixtiyoriy): `TELEGRAM_BOT_TOKEN` — bo‘lmasa bot o‘chiq; `TELEGRAM_WEBHOOK_SECRET` — bo‘lmasa webhook 403; `TELEGRAM_ADMIN_CHAT_IDS` — vergul bilan chat ID'lar.
+- Buyruqlar: `/start` — chat ID'ni aytadi; `/buyurtmalar` — oxirgi 5 ta buyurtma, faqat admin chatlarga.
+- Bildirishnomalar (yangi buyurtma, holat o‘zgarishi) tranzaksiya commit bo‘lgandan keyin, await qilinmasdan yuboriladi; Telegram xatolari faqat log'ga yoziladi va buyurtmani buzmaydi.
+- Webhook umumiy rate-limit'dan oldin ulangan: to‘g‘ri secret bilan kelgan so‘rovlar cheklanmaydi, noto‘g‘ri secret — 15 daqiqada 30 ta.
+- Webhook'ni ro‘yxatdan o‘tkazish (bir marta, token va secret'ni o‘rniga qo‘ying):
+  `curl "https://api.telegram.org/bot<TOKEN>/setWebhook" -d url=https://jnsavdo.uz/api/telegram/webhook -d secret_token=<SECRET> -d 'allowed_updates=["message"]'`
+- Testlarda Telegram API'ga haqiqiy so‘rov ketmaydi: `test/helpers.js` `TELEGRAM_*` ni o‘chiradi va `fetch` ni bloklaydi, `test/telegram.test.js` uni mock qiladi.

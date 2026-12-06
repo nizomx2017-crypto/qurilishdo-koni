@@ -11,6 +11,7 @@ const catalogRoutes = require('./api/routes/catalog.routes');
 const ordersRoutes = require('./api/routes/orders.routes');
 const adminRoutes = require('./api/routes/admin.routes');
 const managementRoutes = require('./api/routes/management.routes');
+const telegramRoutes = require('./api/routes/telegram.routes');
 const { notFound, errorHandler } = require('./api/middleware/errorHandler');
 
 const app = express();
@@ -30,6 +31,9 @@ app.use(cors({
   maxAge: 600,
 }));
 app.use(express.json({ limit: '100kb' }));
+// Telegram webhook umumiy limiter'dan OLDIN: Telegram'dan (to'g'ri secret bilan) kelgan so'rovlar bloklanmaydi.
+// Noto'g'ri secret bilan keladiganlarni route'ning o'z limiter'i cheklaydi.
+app.use('/api/telegram', telegramRoutes);
 app.use('/api', limits.general);
 
 // Server va baza ishlayaptimi — tekshirish uchun (Render health check ham shuni ishlatadi)

@@ -7,6 +7,7 @@
 const db = require('../../config/db');
 const validate = require('../../api/validators/validate');
 const HttpError = require('../../utils/httpError');
+const telegram = require('../telegram/telegram.service');
 
 const STATUSES = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 // Qaysi holatdan qaysi holatga o'tish mumkin
@@ -16,6 +17,14 @@ const TRANSITIONS = {
   shipped:   ['delivered', 'cancelled'],
   delivered: [],
   cancelled: [],
+};
+// Holatlarning o'zbekcha nomi (frontend'dagi VALUE_LABELS bilan bir xil)
+const STATUS_LABELS = {
+  new: 'Yangi',
+  confirmed: 'Tasdiqlangan',
+  shipped: "Yo'lda",
+  delivered: 'Yetkazildi',
+  cancelled: 'Bekor qilingan',
 };
 
 const checkoutSchema = {
@@ -85,11 +94,12 @@ function validateCheckout(body) {
  *  2) sotuvdaligi va qoldiq tekshiriladi; narx va nom BAZADAN olinadi (mijoz yuborgan narxga ishonilmaydi);
  *  3) orders + order_items yoziladi, qoldiq kamaytiriladi.
  * Javobda faqat mijozga kerakli maydonlar.
+ * Commit'dan KEYIN Telegram bildirishnomasi fonda yuboriladi (await qilinmaydi, xatosi buyurtmaga ta'sir qilmaydi).
  */
 async function checkout(data) {
   const ids = [...data.items.keys()].sort((a, b) => a - b);
 
-  return db.withTransaction(async (client) => {
+  const order = await db.withTransaction(async (client) => {
     const { rows: products } = await client.query(
       `SELECT p.id, p.name, p.unit, p.price, p.stock_quantity,
               (p.status = 'active' AND c.status = 'active') AS available
@@ -144,6 +154,9 @@ async function checkout(data) {
       })),
     };
   });
+
+  telegram.notifyNewOrder(order, { customer_name: data.customer_name, phone: data.phone });
+  return order;
 }
 
 /** Panel: barcha buyurtmalar, ?page=&limit=&status=&search= (id, mijoz ismi yoki telefon) */
@@ -195,10 +208,10 @@ async function listAll(query = {}) {
 async function updateStatus(orderId, body) {
   const { status } = validate(statusSchema, body, 'create');
 
-  return db.withTransaction(async (client) => {
+  const { result, changed } = await db.withTransaction(async (client) => {
     const { rows: [order] } = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [orderId]);
     if (!order) throw new HttpError(404, 'Buyurtma topilmadi');
-    if (order.status === status) return (await withItems(client, [order]))[0];
+    if (order.status === status) return { result: (await withItems(client, [order]))[0], changed: false };
     if (!TRANSITIONS[order.status].includes(status)) {
       throw new HttpError(400, `Buyurtmani "${order.status}" holatidan "${status}" holatiga o'tkazib bo'lmaydi`);
     }
@@ -216,8 +229,21 @@ async function updateStatus(orderId, body) {
       'UPDATE orders SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
       [status, orderId]
     );
-    return (await withItems(client, [updated]))[0];
+    return { result: (await withItems(client, [updated]))[0], changed: true };
   });
+
+  // Commit'dan keyin, faqat holat haqiqatan o'zgarganda; await qilinmaydi
+  if (changed) telegram.notifyStatusChange(result.id, STATUS_LABELS[result.status] || result.status);
+  return result;
 }
 
-module.exports = { validateCheckout, checkout, listAll, updateStatus, STATUSES };
+/** Telegram /buyurtmalar uchun: oxirgi N ta buyurtma (raqam, mijoz, summa, holat) */
+async function recent(limit = 5) {
+  const { rows } = await db.query(
+    'SELECT id, customer_name, total_amount, status FROM orders ORDER BY id DESC LIMIT $1',
+    [limit]
+  );
+  return rows;
+}
+
+module.exports = { validateCheckout, checkout, listAll, updateStatus, recent, STATUSES, STATUS_LABELS };

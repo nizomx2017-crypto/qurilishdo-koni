@@ -21,6 +21,11 @@ delete process.env.ADMIN_LOGIN;
 delete process.env.ADMIN_INITIAL_CODE;
 delete process.env.FRONTEND_URL;
 delete process.env.CORS_ORIGIN;
+// Telegram: .env dagi haqiqiy token testga kirmasin va Telegram API'ga haqiqiy so'rov umuman ketmasin
+delete process.env.TELEGRAM_BOT_TOKEN;
+delete process.env.TELEGRAM_WEBHOOK_SECRET;
+delete process.env.TELEGRAM_ADMIN_CHAT_IDS;
+globalThis.fetch = async () => { throw new Error('Testda tashqi so\'rov taqiqlangan (fetch mock qilinmagan)'); };
 
 const supertest = require('supertest');
 const { resetDatabase } = require('../scripts/db-init');

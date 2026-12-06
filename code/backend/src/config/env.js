@@ -17,6 +17,25 @@ const corsOrigins = String(process.env.FRONTEND_URL || process.env.CORS_ORIGIN |
 
 const MIN_SECRET_BYTES = 32;
 
+// Telegram bot — IXTIYORIY. TELEGRAM_BOT_TOKEN bo'lmasa bot o'chiq turadi (xato emas).
+// Berilgan qiymatlar formati tekshiriladi: xato yozilgan sozlama jimgina ishlamay qolmasin.
+const TELEGRAM_TOKEN_RE = /^\d+:[A-Za-z0-9_-]+$/;
+const TELEGRAM_SECRET_RE = /^[A-Za-z0-9_-]{1,256}$/; // Telegram secret_token talabi
+function validateTelegram(errors) {
+  const token = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const secret = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+  const ids = String(process.env.TELEGRAM_ADMIN_CHAT_IDS || '').trim();
+  if (token && !TELEGRAM_TOKEN_RE.test(token)) {
+    errors.push('TELEGRAM_BOT_TOKEN formati noto\'g\'ri (BotFather bergan "123456:ABC..." ko\'rinishida bo\'lsin)');
+  }
+  if (secret && !TELEGRAM_SECRET_RE.test(secret)) {
+    errors.push('TELEGRAM_WEBHOOK_SECRET faqat A-Z a-z 0-9 _ - belgilaridan, 1–256 ta bo\'lsin');
+  }
+  if (ids && ids.split(',').some((s) => !/^-?\d{1,20}$/.test(s.trim()))) {
+    errors.push('TELEGRAM_ADMIN_CHAT_IDS — vergul bilan ajratilgan butun sonlar bo\'lsin (masalan 123456789,-100987654)');
+  }
+}
+
 /** Yetishmayotgan yoki zaif sozlamalar ro'yxati (bo'sh massiv — hammasi joyida) */
 function validateEnv() {
   const errors = [];
@@ -30,6 +49,7 @@ function validateEnv() {
   if (jwtAccessSecret && jwtAccessSecret === captchaSecret) {
     errors.push('JWT_ACCESS_SECRET va CAPTCHA_SECRET har xil bo\'lsin');
   }
+  validateTelegram(errors);
   if (isProduction) {
     if (!process.env.DATABASE_URL) errors.push('DATABASE_URL o\'rnatilmagan (Supabase -> Connect -> Session pooler)');
     if (!corsOrigins.length) errors.push('FRONTEND_URL o\'rnatilmagan (masalan https://qurilishdokoni.vercel.app)');
