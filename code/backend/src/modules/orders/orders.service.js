@@ -2,30 +2,15 @@
  * BUYURTMALAR
  *  checkout     — mijoz (akkauntsiz) buyurtmasi, tranzaksiyada (pastda batafsil).
  *  listAll      — panel: barcha buyurtmalar.
- *  updateStatus — panel: holatni o'zgartirish. Bekor qilinsa, qoldiq qaytariladi.
+ *  updateStatus — panel: holatni o'zgartirish (changeStatus orqali). Bekor qilinsa, qoldiq qaytariladi.
+ *  changeStatus — panel va Telegram bot uchun umumiy: o'tish qoidalari, qoldiq, bildirishnoma.
+ *  recent / listByStatus / findById / search — Telegram bot uchun o'qish so'rovlari.
  */
 const db = require('../../config/db');
 const validate = require('../../api/validators/validate');
 const HttpError = require('../../utils/httpError');
-const telegram = require('../telegram/telegram.service');
-
-const STATUSES = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
-// Qaysi holatdan qaysi holatga o'tish mumkin
-const TRANSITIONS = {
-  new:       ['confirmed', 'cancelled'],
-  confirmed: ['shipped', 'cancelled'],
-  shipped:   ['delivered', 'cancelled'],
-  delivered: [],
-  cancelled: [],
-};
-// Holatlarning o'zbekcha nomi (frontend'dagi VALUE_LABELS bilan bir xil)
-const STATUS_LABELS = {
-  new: 'Yangi',
-  confirmed: 'Tasdiqlangan',
-  shipped: "Yo'lda",
-  delivered: 'Yetkazildi',
-  cancelled: 'Bekor qilingan',
-};
+const notify = require('../telegram/telegram.notify');
+const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('./orders.constants');
 
 const checkoutSchema = {
   columns: {
@@ -94,10 +79,12 @@ function validateCheckout(body) {
  *  2) sotuvdaligi va qoldiq tekshiriladi; narx va nom BAZADAN olinadi (mijoz yuborgan narxga ishonilmaydi);
  *  3) orders + order_items yoziladi, qoldiq kamaytiriladi.
  * Javobda faqat mijozga kerakli maydonlar.
- * Commit'dan KEYIN Telegram bildirishnomasi fonda yuboriladi (await qilinmaydi, xatosi buyurtmaga ta'sir qilmaydi).
+ * Commit'dan KEYIN Telegram bildirishnomalari (yangi buyurtma, kam qoldiq) fonda yuboriladi
+ * (await qilinmaydi, xatosi buyurtmaga ta'sir qilmaydi).
  */
 async function checkout(data) {
   const ids = [...data.items.keys()].sort((a, b) => a - b);
+  let stockChanges = [];
 
   const order = await db.withTransaction(async (client) => {
     const { rows: products } = await client.query(
@@ -145,6 +132,10 @@ async function checkout(data) {
       );
       await client.query('UPDATE products SET stock_quantity = stock_quantity - $1 WHERE id = $2', [l.quantity, l.id]);
     }
+    // Qatorlar qulflangan: "oldin" va "keyin" qoldiq aniq (kam qoldiq chegarasini kesib o'tishni aniqlash uchun)
+    stockChanges = lines.map((l) => ({
+      id: l.id, name: l.name, unit: l.unit, before: l.stock_quantity, after: l.stock_quantity - l.quantity,
+    }));
 
     return {
       ...order,
@@ -155,7 +146,10 @@ async function checkout(data) {
     };
   });
 
-  telegram.notifyNewOrder(order, { customer_name: data.customer_name, phone: data.phone });
+  notify.notifyNewOrder({
+    ...order, customer_name: data.customer_name, phone: data.phone, address: data.address, note: data.note || null,
+  });
+  notify.notifyLowStock(stockChanges);
   return order;
 }
 
@@ -205,8 +199,20 @@ async function listAll(query = {}) {
   };
 }
 
+/** Panel: holatni o'zgartirish ({ status } tekshiriladi) */
 async function updateStatus(orderId, body) {
   const { status } = validate(statusSchema, body, 'create');
+  return (await changeStatus(orderId, status)).order;
+}
+
+/**
+ * Holatni o'zgartirish — panel ham, Telegram bot ham SHU funksiyadan o'tadi
+ * (o'tish qoidalari va bekor qilinganda qoldiqni qaytarish faqat shu yerda).
+ * Natija: { order, changed }. O'tish mumkin bo'lmasa 400, buyurtma yo'q bo'lsa 404.
+ * opts.notify: { exceptChatId, actor } — Telegram bildirishnomasi uchun (tugmani bosgan adminga takror yuborilmaydi).
+ */
+async function changeStatus(orderId, status, opts = {}) {
+  if (!STATUSES.includes(status)) throw new HttpError(400, 'Holat noto\'g\'ri');
 
   const { result, changed } = await db.withTransaction(async (client) => {
     const { rows: [order] } = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [orderId]);
@@ -233,17 +239,57 @@ async function updateStatus(orderId, body) {
   });
 
   // Commit'dan keyin, faqat holat haqiqatan o'zgarganda; await qilinmaydi
-  if (changed) telegram.notifyStatusChange(result.id, STATUS_LABELS[result.status] || result.status);
-  return result;
+  if (changed) notify.notifyStatusChange(result, opts.notify || {});
+  return { order: result, changed };
 }
+
+const SHORT_COLUMNS = 'id, customer_name, phone, total_amount, status, created_at';
 
 /** Telegram /buyurtmalar uchun: oxirgi N ta buyurtma (raqam, mijoz, summa, holat) */
 async function recent(limit = 5) {
+  const { rows } = await db.query(`SELECT ${SHORT_COLUMNS} FROM orders ORDER BY id DESC LIMIT $1`, [limit]);
+  return rows;
+}
+
+/** Berilgan holatdagi buyurtmalar (eskisidan yangisiga — navbat tartibida) */
+async function listByStatus(status, limit = 20) {
   const { rows } = await db.query(
-    'SELECT id, customer_name, total_amount, status FROM orders ORDER BY id DESC LIMIT $1',
-    [limit]
+    `SELECT ${SHORT_COLUMNS} FROM orders WHERE status = $1 ORDER BY id LIMIT $2`,
+    [status, limit]
   );
   return rows;
 }
 
-module.exports = { validateCheckout, checkout, listAll, updateStatus, recent, STATUSES, STATUS_LABELS };
+/** Bitta buyurtma mahsulotlari bilan; topilmasa null */
+async function findById(orderId) {
+  const { rows } = await db.query('SELECT * FROM orders WHERE id = $1', [orderId]);
+  return rows.length ? (await withItems(db, rows))[0] : null;
+}
+
+/**
+ * Telegram /qidir: matnda raqam bo'lsa — telefon bo'yicha (faqat raqamlar, qisman ham), har doim — mijoz ismi bo'yicha.
+ * Oxirgi N ta.
+ */
+async function search(term, limit = 10) {
+  const text = String(term || '').trim().slice(0, 100);
+  if (!text) return [];
+  const escaped = text.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const params = [`%${escaped}%`];
+  const or = ['customer_name ILIKE $1'];
+  const digits = text.replace(/\D/g, '');
+  if (digits) {
+    params.push(`%${digits}%`);
+    or.push(`regexp_replace(phone, '\\D', '', 'g') LIKE $${params.length}`);
+  }
+  params.push(limit);
+  const { rows } = await db.query(
+    `SELECT ${SHORT_COLUMNS} FROM orders WHERE ${or.join(' OR ')} ORDER BY id DESC LIMIT $${params.length}`,
+    params
+  );
+  return rows;
+}
+
+module.exports = {
+  validateCheckout, checkout, listAll, updateStatus, changeStatus,
+  recent, listByStatus, findById, search, STATUSES, STATUS_LABELS, TRANSITIONS,
+};

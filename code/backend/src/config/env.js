@@ -34,6 +34,18 @@ function validateTelegram(errors) {
   if (ids && ids.split(',').some((s) => !/^-?\d{1,20}$/.test(s.trim()))) {
     errors.push('TELEGRAM_ADMIN_CHAT_IDS — vergul bilan ajratilgan butun sonlar bo\'lsin (masalan 123456789,-100987654)');
   }
+  const threshold = String(process.env.TELEGRAM_LOW_STOCK_THRESHOLD || '').trim();
+  if (threshold && !/^\d{1,7}$/.test(threshold)) {
+    errors.push('TELEGRAM_LOW_STOCK_THRESHOLD — 0 yoki musbat butun son bo\'lsin (standart 5)');
+  }
+  const reportTime = String(process.env.TELEGRAM_DAILY_REPORT_TIME || '').trim();
+  if (reportTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(reportTime)) {
+    errors.push('TELEGRAM_DAILY_REPORT_TIME — HH:MM formatida bo\'lsin, masalan 20:00 (Asia/Tashkent)');
+  }
+  const reportEnabled = String(process.env.TELEGRAM_DAILY_REPORT_ENABLED || '').trim().toLowerCase();
+  if (reportEnabled && !['true', 'false', '1', '0', 'yes', 'no', 'on', 'off'].includes(reportEnabled)) {
+    errors.push('TELEGRAM_DAILY_REPORT_ENABLED — true yoki false bo\'lsin (standart true)');
+  }
 }
 
 /** Yetishmayotgan yoki zaif sozlamalar ro'yxati (bo'sh massiv — hammasi joyida) */

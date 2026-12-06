@@ -31,11 +31,13 @@ Hisobotni README yoki eski xulosaga ko‘r-ko‘rona tayanib bermang: ishchi dar
 
 ## Telegram bot
 
-- Webhook usulida, tashqi kutubxonasiz (Node'ning o‘zidagi `fetch`). Kod: `code/backend/src/modules/telegram/` (servis) va `code/backend/src/api/routes/telegram.routes.js` (`POST /api/telegram/webhook`).
-- `.env` (ixtiyoriy): `TELEGRAM_BOT_TOKEN` — bo‘lmasa bot o‘chiq; `TELEGRAM_WEBHOOK_SECRET` — bo‘lmasa webhook 403; `TELEGRAM_ADMIN_CHAT_IDS` — vergul bilan chat ID'lar.
-- Buyruqlar: `/start` — chat ID'ni aytadi; `/buyurtmalar` — oxirgi 5 ta buyurtma, faqat admin chatlarga.
-- Bildirishnomalar (yangi buyurtma, holat o‘zgarishi) tranzaksiya commit bo‘lgandan keyin, await qilinmasdan yuboriladi; Telegram xatolari faqat log'ga yoziladi va buyurtmani buzmaydi.
-- Webhook umumiy rate-limit'dan oldin ulangan: to‘g‘ri secret bilan kelgan so‘rovlar cheklanmaydi, noto‘g‘ri secret — 15 daqiqada 30 ta.
-- Webhook'ni ro‘yxatdan o‘tkazish (bir marta, token va secret'ni o‘rniga qo‘ying):
-  `curl "https://api.telegram.org/bot<TOKEN>/setWebhook" -d url=https://jnsavdo.uz/api/telegram/webhook -d secret_token=<SECRET> -d 'allowed_updates=["message"]'`
-- Testlarda Telegram API'ga haqiqiy so‘rov ketmaydi: `test/helpers.js` `TELEGRAM_*` ni o‘chiradi va `fetch` ni bloklaydi, `test/telegram.test.js` uni mock qiladi.
+- Webhook usulida, tashqi kutubxonasiz (Node'ning o‘zidagi `fetch`), `POST /api/telegram/webhook`. To‘liq tavsif — Readme'dagi «Telegram bot» bo‘limida.
+- Kod (`code/backend/src/modules/telegram/`): `telegram.service.js` — Bot API, HTML, 4096 bo‘yicha bo‘lish; `telegram.messages.js` — matn va tugmalar; `telegram.notify.js` — bildirishnomalar; `telegram.reports.js` — statistika va kunlik hisobot; `telegram.bot.js` — buyruqlar, callback, menyu. Holatlar va o‘tishlar: `modules/orders/orders.constants.js`.
+- `.env` (hammasi ixtiyoriy): `TELEGRAM_BOT_TOKEN` (bo‘lmasa bot o‘chiq), `TELEGRAM_WEBHOOK_SECRET` (bo‘lmasa webhook 403), `TELEGRAM_ADMIN_CHAT_IDS`, `TELEGRAM_LOW_STOCK_THRESHOLD` (5), `TELEGRAM_DAILY_REPORT_TIME` (20:00), `TELEGRAM_DAILY_REPORT_ENABLED` (true).
+- Huquq: admin funksiyalari faqat `TELEGRAM_ADMIN_CHAT_IDS` dagi chatlarga; boshqalarga faqat `/start`, `/yordam`.
+- Holatni Telegram tugmasi ham faqat `orders.service.changeStatus` orqali o‘zgartiradi (o‘tish qoidalari va qoldiqni qaytarish bitta joyda). Bu qoidani buzmang.
+- Bildirishnomalar commit'dan keyin, await qilinmasdan; Telegram xatolari faqat log'ga. Foydalanuvchi matni har doim `escapeHtml` orqali.
+- Kunlik hisobot sanasi `telegram_state` jadvalida (005 migratsiyasi) — serverda `npm run db:migrate` kerak.
+- Webhook'ni ro‘yxatdan o‘tkazish (callback_query ham bo‘lishi SHART, aks holda tugmalar ishlamaydi):
+  `curl "https://api.telegram.org/bot<TOKEN>/setWebhook" -d url=https://jnsavdo.uz/api/telegram/webhook -d secret_token=<SECRET> -d 'allowed_updates=["message","callback_query"]'`
+- Testlarda Telegram API'ga haqiqiy so‘rov ketmaydi: `test/helpers.js` `TELEGRAM_*` ni o‘chiradi va `fetch` ni bloklaydi; `test/telegramMock.js` mock va yordamchilar beradi (`telegram.test.js`, `telegram.bot.test.js`).

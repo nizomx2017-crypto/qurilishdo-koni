@@ -25,6 +25,9 @@ delete process.env.CORS_ORIGIN;
 delete process.env.TELEGRAM_BOT_TOKEN;
 delete process.env.TELEGRAM_WEBHOOK_SECRET;
 delete process.env.TELEGRAM_ADMIN_CHAT_IDS;
+delete process.env.TELEGRAM_LOW_STOCK_THRESHOLD;
+delete process.env.TELEGRAM_DAILY_REPORT_TIME;
+delete process.env.TELEGRAM_DAILY_REPORT_ENABLED;
 globalThis.fetch = async () => { throw new Error('Testda tashqi so\'rov taqiqlangan (fetch mock qilinmagan)'); };
 
 const supertest = require('supertest');

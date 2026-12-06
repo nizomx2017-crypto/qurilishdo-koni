@@ -39,7 +39,8 @@ code/
 │   └── migrations/
 │       ├── 002_auth_rbac.sql         # role turlari, pages/accesses, sessiyalar, captcha, RLS
 │       ├── 003_username_password.sql # username + parol, token_version
-│       └── 004_permanent_password.sql # parol doimiy: must_change_password olib tashlandi
+│       ├── 004_permanent_password.sql # parol doimiy: must_change_password olib tashlandi
+│       └── 005_telegram_state.sql     # Telegram bot holati (kunlik hisobot sanasi)
 ├── backend/
 │   ├── scripts/
 │   │   ├── db-init.js       # noldan: sxema + seed + migratsiyalar + admin (npm run db:init)
@@ -119,7 +120,7 @@ Backend boshqa portda bo‘lsa: `VITE_PROXY_TARGET=http://localhost:5001 npm run
 
 ```bash
 cd code/backend
-npm test                      # 34 ta test: login, doimiy parol, captcha, qulf, sessiya, RBAC, ierarxiya, seed, 004, ochiq buyurtma
+npm test                      # 66 ta test: login, doimiy parol, captcha, qulf, sessiya, RBAC, ierarxiya, seed, 004, ochiq buyurtma, Telegram bot
 npm run test:smoke            # ishlab turgan API (standart localhost:5000) — bazaga yozmaydi
 ```
 
@@ -145,7 +146,10 @@ Boshqa API’ni tekshirish: `API_URL=https://.../api npm run test:smoke`.
 | `PORT` | yo‘q | Standart `5000` (Render o‘zi beradi) |
 | `TELEGRAM_BOT_TOKEN` | yo‘q | Telegram bot tokeni (BotFather). Bo‘sh bo‘lsa bot o‘chiq |
 | `TELEGRAM_WEBHOOK_SECRET` | yo‘q | Webhook secret (`A-Z a-z 0-9 _ -`, 1–256). Bo‘sh bo‘lsa webhook 403 qaytaradi |
-| `TELEGRAM_ADMIN_CHAT_IDS` | yo‘q | Bildirishnoma oladigan chat ID'lar, vergul bilan (botga `/start` yozib bilinadi) |
+| `TELEGRAM_ADMIN_CHAT_IDS` | yo‘q | Admin chat ID'lar, vergul bilan (botga `/start` yozib bilinadi): bildirishnomalar, admin buyruqlari va tugmalar faqat shularga |
+| `TELEGRAM_LOW_STOCK_THRESHOLD` | yo‘q | Kam qoldiq chegarasi (standart `5`): ogohlantirish va `/qoldiq` |
+| `TELEGRAM_DAILY_REPORT_TIME` | yo‘q | Kunlik hisobot vaqti `HH:MM`, Asia/Tashkent (standart `20:00`) |
+| `TELEGRAM_DAILY_REPORT_ENABLED` | yo‘q | `true`/`false` (standart `true`) |
 
 Majburiy qiymat yetishmasa server ishga tushmaydi va nima yetishmayotganini aniq yozadi.
 
@@ -169,7 +173,7 @@ Barcha javoblar JSON. Panel so‘rovlarida header: `Authorization: Bearer <acces
 | GET  | `/api/products/:id` | bitta mahsulot |
 | GET  | `/api/auth/captcha` | `{ captchaId, svg }` |
 | POST | `/api/orders` | `{ customer_name, phone, address, note?, items: [{ product_id, quantity }], captchaId, captchaAnswer }` |
-| POST | `/api/telegram/webhook` | faqat Telegram: `X-Telegram-Bot-Api-Secret-Token` sarlavhasi `TELEGRAM_WEBHOOK_SECRET` ga teng bo‘lmasa `403`. Buyruqlar: `/start`, `/buyurtmalar` |
+| POST | `/api/telegram/webhook` | faqat Telegram: `X-Telegram-Bot-Api-Secret-Token` sarlavhasi `TELEGRAM_WEBHOOK_SECRET` ga teng bo‘lmasa `403`. Buyruqlar va tugmalar — pastdagi «Telegram bot» bo‘limida |
 
 Katalogda faqat faol kategoriyadagi faol mahsulotlar va faqat mijozga kerakli maydonlar qaytadi.
 Buyurtma **bitta tranzaksiyada**: mahsulot qatorlari qulflanadi (`FOR UPDATE`), narx va nom **bazadan** olinadi
@@ -335,6 +339,47 @@ Access’lar tokenga yozilmaydi — har so‘rovda bazadan olinadi, shuning uchu
 3. **Frontend** — [App.jsx](code/frontend/src/App.jsx) da `<ProtectedRoute access="SUPPLIER_VIEW">`, [PanelLayout.jsx](code/frontend/src/components/layout/PanelLayout.jsx)
    dagi `PANEL_MENU` ga qator, har bir tugmani `<Can access="SUPPLIER_CREATE">…</Can>` ichiga oling.
 4. **Test** — [test/auth.test.js](code/backend/test/auth.test.js) ga access’siz `403` / access bilan `200` tekshiruvi.
+
+## Telegram bot
+
+Ixtiyoriy: `TELEGRAM_BOT_TOKEN` bo‘lmasa bot o‘chiq va hech narsa yuborilmaydi. Webhook usulida, tashqi kutubxonasiz
+(Node’ning o‘zidagi `fetch`). Kod: [code/backend/src/modules/telegram/](code/backend/src/modules/telegram/) —
+`telegram.service.js` (Bot API, HTML, bo‘lish), `telegram.messages.js` (matn va tugmalar), `telegram.notify.js`
+(bildirishnomalar), `telegram.reports.js` (statistika, kunlik hisobot), `telegram.bot.js` (buyruqlar, tugmalar, menyu).
+
+**Huquq:** admin = `TELEGRAM_ADMIN_CHAT_IDS` dagi chat. Boshqalar faqat `/start` va `/yordam` ni ishlata oladi, qolganiga «Ruxsat yo‘q».
+
+| Buyruq | Tavsif |
+|--------|--------|
+| `/start` | chat ID’ni aytadi (uni `TELEGRAM_ADMIN_CHAT_IDS` ga qo‘shish uchun) |
+| `/yordam` | buyruqlar ro‘yxati |
+| `/yangi` | `new` holatidagi buyurtmalar (ko‘pi bilan 20 ta) |
+| `/buyurtma <raqam>` | to‘liq tafsilot va holat tugmalari |
+| `/buyurtmalar` | oxirgi 5 ta buyurtma |
+| `/qidir <matn>` | telefon (qisman, faqat raqamlar) yoki mijoz ismi bo‘yicha, oxirgi 10 ta |
+| `/bugun`, `/hafta`, `/oy` | bugun / shu hafta (dushanbadan) / shu oy: soni, holatlar kesimi, tushum va o‘rtacha chek (bekor qilinganlarsiz) |
+| `/top` | oxirgi 7 kunda eng ko‘p sotilgan 10 ta mahsulot |
+| `/qoldiq` | qoldig‘i `TELEGRAM_LOW_STOCK_THRESHOLD` dan oshmaydigan mahsulotlar |
+| `/holat` | server uptime, baza (`SELECT 1` va vaqti), Node versiyasi, xotira |
+
+**Inline tugmalar.** Yangi buyurtma xabari va `/buyurtma` javobi ostida faqat ruxsat etilgan keyingi holatlar:
+`new` → ✅ Tasdiqlash / ❌ Bekor qilish, `confirmed` → 🚚 Yo‘lga chiqdi / ❌, `shipped` → 📦 Yetkazildi / ❌.
+`callback_data` = `st:<id>:<status>` qat’iy tekshiriladi. Holat panel bilan **bir xil** `orders.service.changeStatus`
+orqali o‘zgaradi (o‘tish qoidalari, bekor qilinganda qoldiq qaytadi); xabar yangi holat, kim va qachon o‘zgartirgani bilan
+yangilanadi. Boshqa admin allaqachon o‘zgartirgan bo‘lsa — «Holat allaqachon o‘zgargan» va joriy holat ko‘rsatiladi.
+Boshqa adminlarga bildirishnoma ketadi, tugmani bosganning o‘ziga — yo‘q.
+
+**Avtomatik xabarlar** (tranzaksiya commit bo‘lgandan keyin, await qilinmasdan; Telegram xatosi buyurtmani buzmaydi):
+yangi buyurtma, holat o‘zgarishi, kam qoldiq (faqat chegarani kesib o‘tgan buyurtmada, takrorlanmaydi),
+kunlik hisobot (`TELEGRAM_DAILY_REPORT_TIME` da; sana `telegram_state` jadvalida atomar band qilinadi —
+restart’dan keyin ham bir kunda bir marta). Barcha xabarlar `parse_mode=HTML`, foydalanuvchi matni escape qilinadi,
+4096 belgidan uzunlari bo‘lib yuboriladi. Sana/vaqt — Asia/Tashkent.
+
+**Ishga tushirish:**
+1. `.env` ga `TELEGRAM_*` ni yozing, `npm run db:migrate` (005 — faqat yangi jadval).
+2. Webhook’ni bir marta ro‘yxatdan o‘tkazing:
+   `curl "https://api.telegram.org/bot<TOKEN>/setWebhook" -d url=https://<domen>/api/telegram/webhook -d secret_token=<SECRET> -d 'allowed_updates=["message","callback_query"]'`
+3. Backendni qayta ishga tushiring: buyruqlar menyusi (`setMyCommands`) va kunlik hisobot taymeri o‘zi yoqiladi.
 
 ## Deploy: Supabase + Render + Vercel
 

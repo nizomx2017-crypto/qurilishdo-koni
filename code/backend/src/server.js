@@ -12,6 +12,9 @@ if (envErrors.length) {
 const app = require('./app');
 const { pool } = require('./config/db');
 const { cleanupExpired } = require('./modules/maintenance');
+const telegramBot = require('./modules/telegram/telegram.bot');
+const telegramReports = require('./modules/telegram/telegram.reports');
+const telegram = require('./modules/telegram/telegram.service');
 
 const PORT = process.env.PORT || 5000;
 const CLEANUP_EVERY_MS = 10 * 60 * 1000;
@@ -24,6 +27,13 @@ const server = app.listen(PORT, '0.0.0.0', () => {
 const runCleanup = () => cleanupExpired().catch((err) => console.error('Tozalashda xato:', err.message));
 setTimeout(runCleanup, 30 * 1000).unref();
 setInterval(runCleanup, CLEANUP_EVERY_MS).unref();
+
+// Telegram bot (token bo'lsa): buyruqlar menyusi va kunlik hisobot. Xatolar faqat log'ga, serverni to'xtatmaydi.
+if (telegram.isEnabled()) {
+  telegramBot.setupCommands();
+  telegramReports.startDailyReportScheduler();
+  console.log('   Telegram bot:    yoqilgan');
+}
 
 // Render deploy/restart'da SIGTERM yuboradi: yangi so'rov qabul qilmay, ochiqlarini tugatib chiqamiz
 process.on('SIGTERM', () => {
