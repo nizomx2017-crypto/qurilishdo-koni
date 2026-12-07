@@ -52,7 +52,8 @@ services:
     image: ${FRONTEND_IMAGE:-qurilish-frontend:local}
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-8090}:80"
+      # 127.0.0.1 = faqat shu kompyuter/server ichidan ochiladi (internetga ochiq emas)
+      - "127.0.0.1:${FRONTEND_PORT:-8090}:80"
     depends_on:
       backend:
         condition: service_healthy
