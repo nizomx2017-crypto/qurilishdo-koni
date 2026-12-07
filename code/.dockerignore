@@ -1,0 +1,8 @@
+# Backend build context (code/) uchun: keraksiz va maxfiy fayllar image'ga tushmasin
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+**/dist
+**/*.log
+frontend
