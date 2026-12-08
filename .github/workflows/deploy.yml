@@ -75,10 +75,12 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Windows'dan nusxalangan matnda \r (CRLF) bo'lishi mumkin - olib tashlaymiz
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
           # Serverdagi kalit faqat deploy-remote.sh ni ishga tushiradi; biz unga "muhit servis" ni beramiz
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o IdentitiesOnly=yes \
+          ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null && echo "Kalit formati: OK"
+          ssh -v -i ~/.ssh/deploy_key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" "${{ steps.meta.outputs.env }} ${{ steps.meta.outputs.svc }}"
           rm -f ~/.ssh/deploy_key
