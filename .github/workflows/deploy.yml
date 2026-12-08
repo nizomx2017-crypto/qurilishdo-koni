@@ -81,6 +81,6 @@ jobs:
           chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
           # Serverdagi kalit faqat deploy-remote.sh ni ishga tushiradi; biz unga "muhit servis" ni beramiz
           ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null && echo "Kalit formati: OK"
-          ssh -v -i ~/.ssh/deploy_key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" "${{ steps.meta.outputs.env }} ${{ steps.meta.outputs.svc }}"
           rm -f ~/.ssh/deploy_key
