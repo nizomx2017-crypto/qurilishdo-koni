@@ -1,0 +1,2 @@
+# Linux'da ishlaydigan skriptlar har doim LF bilan saqlansin (CRLF bo'lsa bash ishlamaydi)
+*.sh text eol=lf
