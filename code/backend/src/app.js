@@ -3,16 +3,16 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 
-const { corsOrigins, isProduction } = require('./config/env');
-const db = require('./config/db');
-const limits = require('./api/middleware/rateLimits');
-const authRoutes = require('./api/routes/auth.routes');
-const catalogRoutes = require('./api/routes/catalog.routes');
-const ordersRoutes = require('./api/routes/orders.routes');
-const adminRoutes = require('./api/routes/admin.routes');
-const managementRoutes = require('./api/routes/management.routes');
-const telegramRoutes = require('./api/routes/telegram.routes');
-const { notFound, errorHandler } = require('./api/middleware/errorHandler');
+const { corsOrigins, isProduction } = require('./core/env');
+const db = require('./core/db');
+const limits = require('./core/rateLimits');
+const authRoutes = require('./modules/user/auth.routes');
+const catalogRoutes = require('./modules/shop/catalog.routes');
+const ordersRoutes = require('./modules/shop/orders.routes');
+const adminRoutes = require('./modules/shop/admin.routes');
+const managementRoutes = require('./modules/user/management.routes');
+const telegramRoutes = require('./modules/tgbot/telegram.routes');
+const { notFound, errorHandler } = require('./core/errorHandler');
 
 const app = express();
 

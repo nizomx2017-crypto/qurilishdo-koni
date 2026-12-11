@@ -1,6 +1,6 @@
 // Kirish nuqtasi: .env ni o'qiydi, majburiy sozlamalarni tekshiradi va serverni ishga tushiradi
 require('dotenv').config();
-const { validateEnv } = require('./config/env');
+const { validateEnv } = require('./core/env');
 
 const envErrors = validateEnv();
 if (envErrors.length) {
@@ -10,11 +10,11 @@ if (envErrors.length) {
 }
 
 const app = require('./app');
-const { pool } = require('./config/db');
-const { cleanupExpired } = require('./modules/maintenance');
-const telegramBot = require('./modules/telegram/telegram.bot');
-const telegramReports = require('./modules/telegram/telegram.reports');
-const telegram = require('./modules/telegram/telegram.service');
+const { pool } = require('./core/db');
+const { cleanupExpired } = require('./modules/user/maintenance');
+const telegramBot = require('./modules/tgbot/telegram.bot');
+const telegramReports = require('./modules/tgbot/telegram.reports');
+const telegram = require('./modules/tgbot/telegram.service');
 
 const PORT = process.env.PORT || 5000;
 const CLEANUP_EVERY_MS = 10 * 60 * 1000;

@@ -14,10 +14,10 @@
  */
 require('dotenv').config();
 const { Client } = require('pg');
-const { connectionConfig } = require('../src/config/db');
+const { connectionConfig } = require('../src/core/db');
 const {
   normalizeUsername, isValidUsername, passwordProblem, hashPassword,
-} = require('../src/utils/password');
+} = require('../src/modules/user/password');
 
 async function seedAdmin(client, { reset = false, onlyWithEnv = false, log = console.log } = {}) {
   const username = normalizeUsername(process.env.ADMIN_USERNAME || process.env.ADMIN_LOGIN || 'admin');
