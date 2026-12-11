@@ -1,17 +1,15 @@
-// Express ilovasi: xavfsizlik middleware'lari va marshrutlar shu yerda ulanadi
+// Express ilovasi: xavfsizlik middleware'lari shu yerda, marshrutlar esa modullardan (core/modules.js):
+//   user  -> /api/auth, /api/users, /api/roles, /api/accesses, /api/login-attempts
+//   shop  -> /api/categories, /api/products, /api/orders, /api/admin
+//   tgbot -> /api/telegram (umumiy rate-limit'dan oldin)
+//   ops   -> /api/health, /api/ops
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 
 const { corsOrigins, isProduction } = require('./core/env');
-const db = require('./core/db');
 const limits = require('./core/rateLimits');
-const authRoutes = require('./modules/user/auth.routes');
-const catalogRoutes = require('./modules/shop/catalog.routes');
-const ordersRoutes = require('./modules/shop/orders.routes');
-const adminRoutes = require('./modules/shop/admin.routes');
-const managementRoutes = require('./modules/user/management.routes');
-const telegramRoutes = require('./modules/tgbot/telegram.routes');
+const { loadModules } = require('./core/modules');
 const { notFound, errorHandler } = require('./core/errorHandler');
 
 const app = express();
@@ -31,30 +29,18 @@ app.use(cors({
   maxAge: 600,
 }));
 app.use(express.json({ limit: '100kb' }));
+const modules = loadModules();
+const routes = modules.flatMap((m) => m.routes());
+
 // Telegram webhook umumiy limiter'dan OLDIN: Telegram'dan (to'g'ri secret bilan) kelgan so'rovlar bloklanmaydi.
 // Noto'g'ri secret bilan keladiganlarni route'ning o'z limiter'i cheklaydi.
-app.use('/api/telegram', telegramRoutes);
+routes.filter((r) => r.beforeRateLimit).forEach((r) => app.use(r.path, r.router));
 app.use('/api', limits.general);
-
-// Server va baza ishlayaptimi — tekshirish uchun (Render health check ham shuni ishlatadi)
-app.get('/api/health', async (req, res, next) => {
-  try {
-    await db.query('SELECT 1');
-    res.json({ status: 'ok', db: 'connected' });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Ochiq (mijoz): katalog va buyurtma
-app.use('/api', catalogRoutes);
-app.use('/api/orders', ordersRoutes);
-// Xodimlar paneli
-app.use('/api/auth', authRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api', managementRoutes);
+routes.filter((r) => !r.beforeRateLimit).forEach((r) => app.use(r.path, r.router));
 
 app.use(notFound);
 app.use(errorHandler);
+
+app.locals.modules = modules;
 
 module.exports = app;

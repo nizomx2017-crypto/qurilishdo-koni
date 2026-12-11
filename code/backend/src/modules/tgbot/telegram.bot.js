@@ -6,7 +6,7 @@
 const tg = require('./telegram.service');
 const msg = require('./telegram.messages');
 const reports = require('./telegram.reports');
-const orders = require('../shop/orders.service');
+const { orders } = require('../shop').api;
 const HttpError = require('../../core/httpError');
 
 const { escapeHtml: esc } = tg;

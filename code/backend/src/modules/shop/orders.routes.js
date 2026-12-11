@@ -6,7 +6,7 @@
  */
 const express = require('express');
 const orders = require('./orders.service');
-const { verifyCaptcha } = require('../user/captcha');
+const { verifyCaptcha } = require('../user').api;
 const HttpError = require('../../core/httpError');
 const limits = require('../../core/rateLimits');
 const { wrap } = require('../../core/routeHelpers');

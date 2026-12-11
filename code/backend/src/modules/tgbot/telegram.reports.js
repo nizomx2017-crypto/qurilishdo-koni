@@ -2,11 +2,14 @@
  * Telegram hisobotlari: davr statistikasi (/bugun, /hafta, /oy), /top, /qoldiq, /holat va kunlik hisobot.
  * Davrlar Asia/Tashkent bo'yicha: bugun — 00:00 dan, hafta — dushanbadan, oy — 1-sanadan.
  * Tushum va o'rtacha chekda bekor qilingan buyurtmalar hisobga olinmaydi.
+ * Ma'lumot (SQL) shop modulida (shop/stats.service.js) — bu yerda faqat matn formatlanadi.
  */
 const db = require('../../core/db');
 const tg = require('./telegram.service');
 const msg = require('./telegram.messages');
-const { STATUSES } = require('../shop/orders.constants');
+const shop = require('../shop').api;
+
+const { STATUSES } = shop;
 
 const { escapeHtml: esc, formatMoney, formatDateTime, TIME_ZONE } = tg;
 
@@ -21,36 +24,7 @@ const REPORT_WINDOW_MIN = 5; // interval bir daqiqani "o'tkazib yuborsa" ham his
 const LOW_STOCK_LIST_LIMIT = 100;
 
 /** -> { start, count, byStatus: { new: n, ... }, revenue, average } */
-async function periodStats(period) {
-  const { unit } = PERIODS[period];
-  const { rows } = await db.query(
-    `WITH b AS (SELECT date_trunc($1::text, NOW() AT TIME ZONE '${TIME_ZONE}') AT TIME ZONE '${TIME_ZONE}' AS start)
-     SELECT b.start, o.status, COUNT(o.id)::int AS cnt, COALESCE(SUM(o.total_amount), 0) AS amount
-     FROM b LEFT JOIN orders o ON o.created_at >= b.start
-     GROUP BY b.start, o.status`,
-    [unit]
-  );
-  const byStatus = Object.fromEntries(STATUSES.map((s) => [s, 0]));
-  let count = 0;
-  let revenue = 0;
-  let paidCount = 0;
-  for (const r of rows) {
-    if (!r.status) continue;
-    byStatus[r.status] = r.cnt;
-    count += r.cnt;
-    if (r.status !== 'cancelled') {
-      revenue += Number(r.amount);
-      paidCount += r.cnt;
-    }
-  }
-  return {
-    start: rows[0] && rows[0].start,
-    count,
-    byStatus,
-    revenue: Math.round(revenue * 100) / 100,
-    average: paidCount ? Math.round((revenue / paidCount) * 100) / 100 : 0,
-  };
-}
+const periodStats = (period) => shop.stats.periodStats(period);
 
 function statsMessage(title, stats) {
   const lines = [
@@ -72,19 +46,7 @@ async function periodMessage(period) {
 }
 
 /** Oxirgi N kunda eng ko'p sotilgan mahsulotlar (bekor qilinganlarsiz) */
-async function topProducts(days = 7, limit = 10) {
-  const { rows } = await db.query(
-    `SELECT MAX(oi.product_name) AS name, MAX(oi.unit) AS unit,
-            SUM(oi.quantity)::int AS quantity, SUM(oi.total_price) AS amount
-     FROM order_items oi JOIN orders o ON o.id = oi.order_id
-     WHERE o.created_at >= NOW() - make_interval(days => $1) AND o.status <> 'cancelled'
-     GROUP BY COALESCE(oi.product_id::text, 'name:' || oi.product_name)
-     ORDER BY quantity DESC, amount DESC
-     LIMIT $2`,
-    [days, limit]
-  );
-  return rows;
-}
+const topProducts = (days = 7, limit = 10) => shop.stats.topProducts(days, limit);
 
 async function topMessage() {
   const rows = await topProducts(7, 10);
@@ -96,14 +58,7 @@ async function topMessage() {
 }
 
 /** stock_quantity <= chegara bo'lgan mahsulotlar, kamidan ko'piga */
-async function lowStockProducts(threshold = tg.config().lowStockThreshold) {
-  const { rows } = await db.query(
-    `SELECT id, name, unit, stock_quantity, status FROM products
-     WHERE stock_quantity <= $1 ORDER BY stock_quantity, name, id`,
-    [threshold]
-  );
-  return rows;
-}
+const lowStockProducts = (threshold = tg.config().lowStockThreshold) => shop.stats.lowStockProducts(threshold);
 
 async function lowStockListMessage() {
   const threshold = tg.config().lowStockThreshold;

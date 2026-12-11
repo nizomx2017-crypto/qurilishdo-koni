@@ -1,0 +1,48 @@
+/**
+ * SHOP moduli — katalog (kategoriya, mahsulot), mijoz buyurtmasi (akkauntsiz), panel CRUD va buyurtmalar.
+ *
+ * Marshrutlar:  /api/categories, /api/products  (catalog.routes.js, ochiq)
+ *               /api/orders                     (orders.routes.js, ochiq + captcha)
+ *               /api/admin/*                    (admin.routes.js, xodimlar)
+ * Jadvallar:    categories, products, cart_items, orders, order_items
+ * Bog'liq:      user (authenticate, access tekshiruvi, captcha)
+ *
+ * Public API (require('../shop').api):
+ *   orders.changeStatus(id, status, { notify })   — holat o'zgartirishning YAGONA yo'li (o'tish qoidalari, qoldiq)
+ *   orders.findById, orders.recent, orders.listByStatus, orders.search
+ *   stats.periodStats, stats.topProducts, stats.lowStockProducts
+ *   STATUSES, TRANSITIONS, STATUS_LABELS
+ *
+ * E'lon qiladigan hodisalar (core/bus):
+ *   shop.order_created         { order, stockChanges: [{ id, name, unit, before, after }] }
+ *   shop.order_status_changed  { order, notify: { exceptChatId?, actor? } }
+ */
+const orders = require('./orders.service');
+const stats = require('./stats.service');
+const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('./orders.constants');
+
+module.exports = {
+  name: 'shop',
+  dependsOn: ['user'],
+  tables: ['categories', 'products', 'cart_items', 'orders', 'order_items'],
+
+  routes: () => [
+    { path: '/api', router: require('./catalog.routes') },
+    { path: '/api/orders', router: require('./orders.routes') },
+    { path: '/api/admin', router: require('./admin.routes') },
+  ],
+
+  api: {
+    orders: {
+      changeStatus: orders.changeStatus,
+      findById: orders.findById,
+      recent: orders.recent,
+      listByStatus: orders.listByStatus,
+      search: orders.search,
+    },
+    stats,
+    STATUSES,
+    TRANSITIONS,
+    STATUS_LABELS,
+  },
+};

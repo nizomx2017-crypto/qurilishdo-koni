@@ -9,7 +9,7 @@
 const db = require('../../core/db');
 const validate = require('../../core/validate');
 const HttpError = require('../../core/httpError');
-const notify = require('../tgbot/telegram.notify');
+const bus = require('../../core/bus');
 const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('./orders.constants');
 
 const checkoutSchema = {
@@ -78,14 +78,13 @@ function validateCheckout(body) {
  *  1) mahsulot qatorlari qulflanadi (FOR UPDATE) — ikki xaridor oxirgi donani birga ololmaydi;
  *  2) sotuvdaligi va qoldiq tekshiriladi; narx va nom BAZADAN olinadi (mijoz yuborgan narxga ishonilmaydi);
  *  3) orders + order_items yoziladi, qoldiq kamaytiriladi.
+ *  4) "shop.order_created" hodisasi (core/bus) — shu tranzaksiyada: buyurtma saqlansa, hodisa ham saqlanadi.
  * Javobda faqat mijozga kerakli maydonlar.
- * Commit'dan KEYIN Telegram bildirishnomalari (yangi buyurtma, kam qoldiq) fonda yuboriladi
- * (await qilinmaydi, xatosi buyurtmaga ta'sir qilmaydi).
+ * Telegram bildirishnomalari (yangi buyurtma, kam qoldiq) — tgbot moduli hodisani olib, fonda yuboradi;
+ * xatosi buyurtmaga ta'sir qilmaydi.
  */
 async function checkout(data) {
   const ids = [...data.items.keys()].sort((a, b) => a - b);
-  let stockChanges = [];
-
   const order = await db.withTransaction(async (client) => {
     const { rows: products } = await client.query(
       `SELECT p.id, p.name, p.unit, p.price, p.stock_quantity,
@@ -133,23 +132,24 @@ async function checkout(data) {
       await client.query('UPDATE products SET stock_quantity = stock_quantity - $1 WHERE id = $2', [l.quantity, l.id]);
     }
     // Qatorlar qulflangan: "oldin" va "keyin" qoldiq aniq (kam qoldiq chegarasini kesib o'tishni aniqlash uchun)
-    stockChanges = lines.map((l) => ({
+    const stockChanges = lines.map((l) => ({
       id: l.id, name: l.name, unit: l.unit, before: l.stock_quantity, after: l.stock_quantity - l.quantity,
     }));
 
-    return {
+    const result = {
       ...order,
       items: lines.map((l) => ({
         product_id: l.id, product_name: l.name, unit: l.unit,
         unit_price: Number(l.price), quantity: l.quantity, total_price: l.line_total,
       })),
     };
+    await bus.publish(client, 'shop.order_created', {
+      order: { ...result, customer_name: data.customer_name, phone: data.phone, address: data.address, note: data.note || null },
+      stockChanges,
+    });
+    return result;
   });
 
-  notify.notifyNewOrder({
-    ...order, customer_name: data.customer_name, phone: data.phone, address: data.address, note: data.note || null,
-  });
-  notify.notifyLowStock(stockChanges);
   return order;
 }
 
@@ -209,7 +209,8 @@ async function updateStatus(orderId, body) {
  * Holatni o'zgartirish — panel ham, Telegram bot ham SHU funksiyadan o'tadi
  * (o'tish qoidalari va bekor qilinganda qoldiqni qaytarish faqat shu yerda).
  * Natija: { order, changed }. O'tish mumkin bo'lmasa 400, buyurtma yo'q bo'lsa 404.
- * opts.notify: { exceptChatId, actor } — Telegram bildirishnomasi uchun (tugmani bosgan adminga takror yuborilmaydi).
+ * opts.notify: { exceptChatId, actor } — bildirishnoma konteksti (tugmani bosgan adminga takror yuborilmaydi).
+ * Holat haqiqatan o'zgarsa — "shop.order_status_changed" hodisasi shu tranzaksiyada e'lon qilinadi.
  */
 async function changeStatus(orderId, status, opts = {}) {
   if (!STATUSES.includes(status)) throw new HttpError(400, 'Holat noto\'g\'ri');
@@ -235,11 +236,11 @@ async function changeStatus(orderId, status, opts = {}) {
       'UPDATE orders SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
       [status, orderId]
     );
-    return { result: (await withItems(client, [updated]))[0], changed: true };
+    const full = (await withItems(client, [updated]))[0];
+    await bus.publish(client, 'shop.order_status_changed', { order: full, notify: opts.notify || {} });
+    return { result: full, changed: true };
   });
 
-  // Commit'dan keyin, faqat holat haqiqatan o'zgarganda; await qilinmaydi
-  if (changed) notify.notifyStatusChange(result, opts.notify || {});
   return { order: result, changed };
 }
 

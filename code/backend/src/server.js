@@ -1,4 +1,5 @@
-// Kirish nuqtasi: .env ni o'qiydi, majburiy sozlamalarni tekshiradi va serverni ishga tushiradi
+// Kirish nuqtasi: .env ni o'qiydi, majburiy sozlamalarni tekshiradi, yangi migratsiyalarni qo'llaydi,
+// modullarning fon vazifalarini va hodisalar navbatini (core/bus) ishga tushiradi, keyin serverni ochadi.
 require('dotenv').config();
 const { validateEnv } = require('./core/env');
 
@@ -9,34 +10,44 @@ if (envErrors.length) {
   process.exit(1);
 }
 
-const app = require('./app');
-const { pool } = require('./core/db');
-const { cleanupExpired } = require('./modules/user/maintenance');
-const telegramBot = require('./modules/tgbot/telegram.bot');
-const telegramReports = require('./modules/tgbot/telegram.reports');
-const telegram = require('./modules/tgbot/telegram.service');
+const { Client } = require('pg');
+const { pool, connectionConfig } = require('./core/db');
+const bus = require('./core/bus');
+const { runMigrations } = require('../scripts/db-migrate');
 
 const PORT = process.env.PORT || 5000;
-const CLEANUP_EVERY_MS = 10 * 60 * 1000;
 
-const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log(`✅ API ishga tushdi: http://localhost:${PORT}/api`);
-  console.log(`   Tekshirish:      http://localhost:${PORT}/api/health`);
-});
+(async () => {
+  // Yangi migratsiyalar (masalan 006 — event_outbox) server ochilishidan OLDIN qo'llanadi: jadval bo'lmasa
+  // buyurtma tranzaksiyasi xato berardi. Faqat hali bajarilmaganlari, mavjud ma'lumotga tegmaydi.
+  const client = new Client(connectionConfig());
+  await client.connect();
+  try {
+    await runMigrations(client, (m) => console.log(`   ${m}`));
+  } finally {
+    await client.end();
+  }
 
-const runCleanup = () => cleanupExpired().catch((err) => console.error('Tozalashda xato:', err.message));
-setTimeout(runCleanup, 30 * 1000).unref();
-setInterval(runCleanup, CLEANUP_EVERY_MS).unref();
+  const app = require('./app');
+  const { modules } = app.locals;
 
-// Telegram bot (token bo'lsa): buyruqlar menyusi va kunlik hisobot. Xatolar faqat log'ga, serverni to'xtatmaydi.
-if (telegram.isEnabled()) {
-  telegramBot.setupCommands();
-  telegramReports.startDailyReportScheduler();
-  console.log('   Telegram bot:    yoqilgan');
-}
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`✅ API ishga tushdi: http://localhost:${PORT}/api`);
+    console.log(`   Tekshirish:      http://localhost:${PORT}/api/health`);
+    console.log(`   Modullar:        ${modules.map((m) => m.name).join(', ')}`);
+  });
 
-// Render deploy/restart'da SIGTERM yuboradi: yangi so'rov qabul qilmay, ochiqlarini tugatib chiqamiz
-process.on('SIGTERM', () => {
-  server.close(() => pool.end().finally(() => process.exit(0)));
-  setTimeout(() => process.exit(0), 10 * 1000).unref();
+  bus.start();
+  modules.forEach((m) => m.start && m.start({ log: console }));
+
+  // Deploy/restart'da SIGTERM keladi: yangi so'rov qabul qilmay, ochiqlarini tugatib chiqamiz
+  process.on('SIGTERM', () => {
+    bus.stop();
+    modules.forEach((m) => m.stop && m.stop());
+    server.close(() => pool.end().finally(() => process.exit(0)));
+    setTimeout(() => process.exit(0), 10 * 1000).unref();
+  });
+})().catch((err) => {
+  console.error('❌ Ishga tushirishda xato:', err.message);
+  process.exit(1);
 });

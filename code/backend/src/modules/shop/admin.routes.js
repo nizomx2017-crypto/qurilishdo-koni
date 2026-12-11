@@ -7,8 +7,7 @@
  */
 const express = require('express');
 const orders = require('./orders.service');
-const { authenticate } = require('../user/authenticate');
-const { requireAccess, assertAccess } = require('../user/requireAccess');
+const { authenticate, requireAccess, assertAccess } = require('../user').api;
 const metaRoutes = require('./meta.routes');
 const crudRoutes = require('./crud.routes');
 const { wrap, idOf } = require('../../core/routeHelpers');

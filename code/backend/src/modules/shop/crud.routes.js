@@ -14,7 +14,7 @@ const express = require('express');
 const crud = require('./crud.service');
 const HttpError = require('../../core/httpError');
 const { getResource, resources } = require('./registry');
-const { assertAccess } = require('../user/requireAccess');
+const { assertAccess } = require('../user').api;
 const { wrap, idOf } = require('../../core/routeHelpers');
 
 const router = express.Router();

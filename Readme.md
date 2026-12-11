@@ -40,26 +40,25 @@ code/
 │       ├── 002_auth_rbac.sql         # role turlari, pages/accesses, sessiyalar, captcha, RLS
 │       ├── 003_username_password.sql # username + parol, token_version
 │       ├── 004_permanent_password.sql # parol doimiy: must_change_password olib tashlandi
-│       └── 005_telegram_state.sql     # Telegram bot holati (kunlik hisobot sanasi)
+│       ├── 005_telegram_state.sql     # Telegram bot holati (kunlik hisobot sanasi)
+│       └── 006_event_outbox.sql       # modullar orasidagi hodisalar navbati
 ├── backend/
 │   ├── scripts/
 │   │   ├── db-init.js       # noldan: sxema + seed + migratsiyalar + admin (npm run db:init)
 │   │   ├── db-migrate.js    # faqat yangi migratsiyalar, hech narsa o'chirmaydi (npm run db:migrate)
 │   │   ├── seed-admin.js    # boshlang'ich admin (npm run db:seed-admin)
+│   │   ├── check-boundaries.js # modul chegaralari (npm run check:boundaries)
 │   │   └── smoke-test.js    # ishlab turgan API'ni tez tekshirish (npm run test:smoke)
 │   ├── test/                # avtomatik testlar (npm test)
 │   └── src/
-│       ├── app.js, server.js           # server.js majburiy env'larni tekshiradi
-│       ├── config/                     # db.js (DATABASE_URL + SSL), env.js
-│       ├── utils/                      # password.js, tokens.js, captcha.js, httpError.js
-│       ├── api/
-│       │   ├── middleware/   # authenticate, requireAccess, requireRoleType, rateLimits, asyncHandler, errorHandler
-│       │   ├── routes/       # auth, catalog, orders (ochiq), admin + crud + meta (panel), management
-│       │   └── validators/
-│       ├── services/crud.service.js    # umumiy CRUD: sahifalash, qidiruv, filtr
-│       └── modules/
-│           ├── registry.js   # panel CRUD resurslari va ularning sahifa kodlari
-│           └── auth/ users/ roles/ accesses/ loginAttempts/ catalog/ orders/
+│       ├── app.js, server.js  # server.js: env tekshiruvi, yangi migratsiyalar, modullar va hodisalar navbati
+│       ├── core/              # biznes mantiqsiz: db, env, bus (outbox), modules (ro'yxat), errorHandler,
+│       │                      # httpError, rateLimits, validate, routeHelpers
+│       └── modules/           # har modul — index.js (public API) + o'z fayllari, batafsil: docs/umumiy/05
+│           ├── user/          # xodimlar, auth, rollar/access'lar, captcha, kirish jurnali
+│           ├── shop/          # katalog, buyurtmalar, panel CRUD (registry.js), statistika
+│           ├── tgbot/         # Telegram bot: bildirishnomalar, buyruqlar, hisobotlar
+│           └── ops/           # /api/health, hodisalar navbati nazorati (/api/ops/outbox)
 └── frontend/
     ├── vercel.json                     # SPA marshrutlari uchun rewrite
     └── src/
@@ -343,9 +342,10 @@ Access’lar tokenga yozilmaydi — har so‘rovda bazadan olinadi, shuning uchu
 ## Telegram bot
 
 Ixtiyoriy: `TELEGRAM_BOT_TOKEN` bo‘lmasa bot o‘chiq va hech narsa yuborilmaydi. Webhook usulida, tashqi kutubxonasiz
-(Node’ning o‘zidagi `fetch`). Kod: [code/backend/src/modules/telegram/](code/backend/src/modules/telegram/) —
+(Node’ning o‘zidagi `fetch`). Kod: [code/backend/src/modules/tgbot/](code/backend/src/modules/tgbot/) —
 `telegram.service.js` (Bot API, HTML, bo‘lish), `telegram.messages.js` (matn va tugmalar), `telegram.notify.js`
-(bildirishnomalar), `telegram.reports.js` (statistika, kunlik hisobot), `telegram.bot.js` (buyruqlar, tugmalar, menyu).
+(shop hodisalariga obuna — bildirishnomalar), `telegram.reports.js` (hisobot matnlari, kunlik hisobot),
+`telegram.bot.js` (buyruqlar, tugmalar, menyu). Buyurtma ma’lumoti va statistika faqat shop modulining public API’sidan olinadi.
 
 **Huquq:** admin = `TELEGRAM_ADMIN_CHAT_IDS` dagi chat. Boshqalar faqat `/start` va `/yordam` ni ishlata oladi, qolganiga «Ruxsat yo‘q».
 
@@ -369,14 +369,16 @@ orqali o‘zgaradi (o‘tish qoidalari, bekor qilinganda qoldiq qaytadi); xabar 
 yangilanadi. Boshqa admin allaqachon o‘zgartirgan bo‘lsa — «Holat allaqachon o‘zgargan» va joriy holat ko‘rsatiladi.
 Boshqa adminlarga bildirishnoma ketadi, tugmani bosganning o‘ziga — yo‘q.
 
-**Avtomatik xabarlar** (tranzaksiya commit bo‘lgandan keyin, await qilinmasdan; Telegram xatosi buyurtmani buzmaydi):
+**Avtomatik xabarlar** (shop moduli buyurtma bilan bir tranzaksiyada `shop.order_created` / `shop.order_status_changed`
+hodisasini `event_outbox` ga yozadi, tgbot uni fonda o‘qib yuboradi — server o‘chib qolsa ham xabar yo‘qolmaydi;
+Telegram xatosi buyurtmani buzmaydi va faqat log’ga yoziladi):
 yangi buyurtma, holat o‘zgarishi, kam qoldiq (faqat chegarani kesib o‘tgan buyurtmada, takrorlanmaydi),
 kunlik hisobot (`TELEGRAM_DAILY_REPORT_TIME` da; sana `telegram_state` jadvalida atomar band qilinadi —
 restart’dan keyin ham bir kunda bir marta). Barcha xabarlar `parse_mode=HTML`, foydalanuvchi matni escape qilinadi,
 4096 belgidan uzunlari bo‘lib yuboriladi. Sana/vaqt — Asia/Tashkent.
 
 **Ishga tushirish:**
-1. `.env` ga `TELEGRAM_*` ni yozing, `npm run db:migrate` (005 — faqat yangi jadval).
+1. `.env` ga `TELEGRAM_*` ni yozing. Yangi migratsiyalar (005, 006) server ishga tushganda o‘zi qo‘llanadi (yoki `npm run db:migrate`).
 2. Webhook’ni bir marta ro‘yxatdan o‘tkazing:
    `curl "https://api.telegram.org/bot<TOKEN>/setWebhook" -d url=https://<domen>/api/telegram/webhook -d secret_token=<SECRET> -d 'allowed_updates=["message","callback_query"]'`
 3. Backendni qayta ishga tushiring: buyruqlar menyusi (`setMyCommands`) va kunlik hisobot taymeri o‘zi yoqiladi.

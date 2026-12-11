@@ -2,7 +2,7 @@
  * Telegram xabarlari matni va inline tugmalar (HTML). Foydalanuvchi kiritgan har bir qiymat esc() dan o'tadi.
  * Faqat formatlash — bazaga ham, Bot API'ga ham murojaat qilmaydi.
  */
-const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('../shop/orders.constants');
+const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('../shop').api;
 const { escapeHtml: esc, formatMoney, formatDateTime } = require('./telegram.service');
 
 const MAX_ORDER_ID = 2147483647;
