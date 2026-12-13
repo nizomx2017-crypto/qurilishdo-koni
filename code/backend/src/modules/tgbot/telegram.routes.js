@@ -29,4 +29,16 @@ router.post('/webhook', limits.telegramInvalid(hasValidSecret), (req, res) => {
   return undefined;
 });
 
+/**
+ * Sayt uchun ochiq ma'lumot (umumiy rate-limit ostida):  GET /api/telegram/info -> { enabled, botUsername }
+ * "Telegram orqali kirish" havolasi shu username bilan tuziladi: https://t.me/<botUsername>?start=login_<token>
+ */
+const info = express.Router();
+info.get('/', (req, res, next) => {
+  telegram.botUsername()
+    .then((botUsername) => res.json({ enabled: Boolean(botUsername), botUsername }))
+    .catch(next);
+});
+
 module.exports = router;
+module.exports.info = info;

@@ -21,6 +21,9 @@ module.exports = {
   captcha: limiter(30, 'Juda ko\'p so\'rov. Birozdan keyin urinib ko\'ring'),
   // Refresh: 15 daqiqada 60 ta
   refresh: limiter(60, 'Juda ko\'p so\'rov. Birozdan keyin urinib ko\'ring'),
+  // Mijoz: "Telegram orqali kirish" so'rovi — 15 daqiqada 20 ta; holatni so'rash (har 2 soniyada) — 600 ta
+  customerLoginStart: limiter(20, 'Kirish urinishlari juda ko\'p. 15 daqiqadan keyin qayta urinib ko\'ring'),
+  customerLoginPoll: limiter(600, 'Juda ko\'p so\'rov. Birozdan keyin urinib ko\'ring'),
   // Mijozning ochiq buyurtma formasi: 15 daqiqada 10 ta
   publicOrder: limiter(10, 'Juda ko\'p buyurtma yuborildi. Birozdan keyin urinib ko\'ring'),
   // Telegram webhook: to'g'ri secret bilan kelgan so'rovlar (Telegram'ning o'zi) HISOBLANMAYDI va bloklanmaydi;

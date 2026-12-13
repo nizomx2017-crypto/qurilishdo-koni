@@ -3,8 +3,9 @@
  * hisobotlar va kunlik hisobot.
  *
  * Marshrut:    POST /api/telegram/webhook  (umumiy rate-limit'dan OLDIN ulanadi)
+ *              GET  /api/telegram/info     (sayt uchun: bot username — "Telegram orqali kirish")
  * Jadval:      telegram_state
- * Bog'liq:     shop (buyurtmalar, holat o'zgartirish, statistika — faqat public API orqali)
+ * Bog'liq:     shop (buyurtmalar, holat o'zgartirish, statistika), user (mijozning Telegram orqali kirishi) — public API
  * Tinglaydi:   shop.order_created, shop.order_status_changed  (telegram.notify.js)
  *
  * Public API (require('../tgbot').api):
@@ -20,11 +21,12 @@ let reportTimer = null;
 
 module.exports = {
   name: 'tgbot',
-  dependsOn: ['shop'],
+  dependsOn: ['user', 'shop'],
   tables: ['telegram_state'],
 
   routes: () => [
     { path: '/api/telegram', router: require('./telegram.routes'), beforeRateLimit: true },
+    { path: '/api/telegram/info', router: require('./telegram.routes').info },
   ],
 
   api: {

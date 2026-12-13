@@ -8,7 +8,7 @@
 -- Ro'yxatda avvalgi ombor versiyasining jadvallari ham bor — eski bazani tozalash uchun.
 -- migrations/ dagi jadvallar ham shu yerda: db:init ularni ham qaytadan yaratadi.
 DROP TABLE IF EXISTS
-  event_outbox, schema_migrations, login_attempts, captchas, refresh_tokens, role_accesses, accesses, pages,
+  customer_login_requests, customer_sessions, event_outbox, schema_migrations, login_attempts, captchas, refresh_tokens, role_accesses, accesses, pages,
   order_items, orders, cart_items, products, categories, users, roles,
   settings, debts, payments, sale_items, sales, inventory_movements, customers, suppliers
 CASCADE;

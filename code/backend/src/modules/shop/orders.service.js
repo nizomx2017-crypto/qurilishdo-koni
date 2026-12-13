@@ -1,6 +1,8 @@
 /**
  * BUYURTMALAR
- *  checkout     — mijoz (akkauntsiz) buyurtmasi, tranzaksiyada (pastda batafsil).
+ *  checkout     — mijoz buyurtmasi (akkauntsiz yoki akkaunt bilan), tranzaksiyada (pastda batafsil).
+ *  listForCustomer / findForCustomer — "Mening buyurtmalarim" (faqat o'z buyurtmalari).
+ *  linkGuestOrders — telefon Telegram orqali tasdiqlanganda shu raqamli akkauntsiz buyurtmalarni bog'laydi.
  *  listAll      — panel: barcha buyurtmalar.
  *  updateStatus — panel: holatni o'zgartirish (changeStatus orqali). Bekor qilinsa, qoldiq qaytariladi.
  *  changeStatus — panel va Telegram bot uchun umumiy: o'tish qoidalari, qoldiq, bildirishnoma.
@@ -83,7 +85,7 @@ function validateCheckout(body) {
  * Telegram bildirishnomalari (yangi buyurtma, kam qoldiq) — tgbot moduli hodisani olib, fonda yuboradi;
  * xatosi buyurtmaga ta'sir qilmaydi.
  */
-async function checkout(data) {
+async function checkout(data, { customerId = null } = {}) {
   const ids = [...data.items.keys()].sort((a, b) => a - b);
   const order = await db.withTransaction(async (client) => {
     const { rows: products } = await client.query(
@@ -117,10 +119,10 @@ async function checkout(data) {
     const total = Math.round(lines.reduce((sum, l) => sum + l.line_total * 100, 0)) / 100;
 
     const { rows: [order] } = await client.query(
-      `INSERT INTO orders (user_id, customer_name, total_amount, phone, address, note)
-       VALUES (NULL, $1, $2, $3, $4, $5)
+      `INSERT INTO orders (user_id, customer_id, customer_name, total_amount, phone, address, note)
+       VALUES (NULL, $1, $2, $3, $4, $5, $6)
        RETURNING id, status, total_amount, created_at`,
-      [data.customer_name, total, data.phone, data.address, data.note || null]
+      [customerId, data.customer_name, total, data.phone, data.address, data.note || null]
     );
 
     for (const l of lines) {
@@ -290,7 +292,48 @@ async function search(term, limit = 10) {
   return rows;
 }
 
+// ---------------------------------------------------------------- mijoz: "Mening buyurtmalarim"
+
+const CUSTOMER_COLUMNS = 'id, status, total_amount, customer_name, phone, address, note, created_at, updated_at';
+
+/** Mijozning buyurtmalari, yangidan eskiga (sahifalab) */
+async function listForCustomer(customerId, { limit = 20, offset = 0 } = {}) {
+  const lim = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 20));
+  const off = Math.max(0, Number.parseInt(offset, 10) || 0);
+  const { rows: [{ total }] } = await db.query('SELECT COUNT(*)::int AS total FROM orders WHERE customer_id = $1', [customerId]);
+  const { rows } = await db.query(
+    `SELECT ${CUSTOMER_COLUMNS} FROM orders WHERE customer_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
+    [customerId, lim, off]
+  );
+  return { data: await withItems(db, rows), total, limit: lim, offset: off };
+}
+
+/** Bitta buyurtma — faqat egasiga (begona buyurtma "topilmadi" — borligi ham oshkor qilinmaydi) */
+async function findForCustomer(customerId, orderId) {
+  const { rows } = await db.query(`SELECT ${CUSTOMER_COLUMNS} FROM orders WHERE id = $1 AND customer_id = $2`, [orderId, customerId]);
+  if (!rows.length) throw new HttpError(404, 'Buyurtma topilmadi');
+  return (await withItems(db, rows))[0];
+}
+
+/**
+ * Telefon Telegram orqali TASDIQLANGANDA (user.customer_verified hodisasi): shu raqam bilan avval berilgan
+ * akkauntsiz buyurtmalar akkauntga bog'lanadi. Raqamlar bir xil ko'rinishga keltirib solishtiriladi
+ * ("+998 90 123-45-67" = "901234567" = "998901234567"). Idempotent: faqat bog'lanmaganlari o'zgaradi.
+ */
+async function linkGuestOrders(customerId, phone) {
+  const { rowCount } = await db.query(
+    `UPDATE orders SET customer_id = $1
+     WHERE customer_id IS NULL
+       AND (CASE WHEN length(regexp_replace(phone, '\\D', '', 'g')) = 9
+                 THEN '998' || regexp_replace(phone, '\\D', '', 'g')
+                 ELSE regexp_replace(phone, '\\D', '', 'g') END) = $2`,
+    [customerId, phone]
+  );
+  return rowCount;
+}
+
 module.exports = {
   validateCheckout, checkout, listAll, updateStatus, changeStatus,
+  listForCustomer, findForCustomer, linkGuestOrders,
   recent, listByStatus, findById, search, STATUSES, STATUS_LABELS, TRANSITIONS,
 };

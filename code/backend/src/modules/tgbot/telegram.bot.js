@@ -1,11 +1,13 @@
 /**
  * Telegram bot: buyruqlar, inline tugmalar (callback_query) va buyruqlar menyusi (setMyCommands).
  * Admin = TELEGRAM_ADMIN_CHAT_IDS dagi chat. Boshqalar faqat /start va /yordam ni ishlata oladi.
+ * Mijozning saytga kirishi (/start login_..., kontakt, "Kirishni tasdiqlash") — telegram.login.js, hamma uchun.
  * Holat o'zgartirish faqat orders.service.changeStatus orqali (o'tish qoidalari va qoldiqni qaytarish o'sha yerda).
  */
 const tg = require('./telegram.service');
 const msg = require('./telegram.messages');
 const reports = require('./telegram.reports');
+const login = require('./telegram.login');
 const { orders } = require('../shop').api;
 const HttpError = require('../../core/httpError');
 
@@ -113,13 +115,17 @@ async function reply(chatId, result) {
 async function handleMessage(message) {
   const chatId = message.chat && message.chat.id;
   if (chatId === undefined || chatId === null) return;
+  if (message.contact) return login.handleContact(message);
   const parsed = parseCommand(message.text);
   if (!parsed) return; // oddiy matnga javob berilmaydi
 
   const isAdmin = tg.isAdminChat(chatId);
   const { command, args } = parsed;
 
-  if (command === 'start') return reply(chatId, `Sizning chat ID: ${chatId}`);
+  if (command === 'start') {
+    if (await login.handleStart(message, args)) return undefined;
+    return reply(chatId, `Sizning chat ID: ${chatId}`);
+  }
   if (command === 'yordam' || command === 'help') return reply(chatId, helpMessage(isAdmin));
   if (!isAdmin) return reply(chatId, "Ruxsat yo'q");
   if (!KNOWN.has(command) || PUBLIC.has(command)) {
@@ -144,6 +150,7 @@ async function handleCallback(cq) {
   const chatId = cq.message && cq.message.chat && cq.message.chat.id;
   const messageId = cq.message && cq.message.message_id;
 
+  if (await login.handleCallback(cq)) return; // mijozning "Kirishni tasdiqlash" tugmasi — hamma uchun
   if (!tg.isAdminChat(chatId)) {
     await tg.answerCallbackQuery(cq.id, "Ruxsat yo'q", true);
     return;
