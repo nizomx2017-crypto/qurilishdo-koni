@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { CustomerProvider } from './context/CustomerContext';
 import { ToastProvider } from './context/ToastContext';
 import './styles.css';
 
@@ -12,9 +13,11 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <ToastProvider>
         <AuthProvider>
-          <CartProvider>
-            <App />
-          </CartProvider>
+          <CustomerProvider>
+            <CartProvider>
+              <App />
+            </CartProvider>
+          </CustomerProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

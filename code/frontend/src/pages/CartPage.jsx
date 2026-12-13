@@ -1,14 +1,16 @@
 /**
- * Savatcha va buyurtma berish. Mijoz oldindan hech qayerda ro'yxatdan o'tmaydi:
- * ism, telefon va manzil faqat shu yerda, buyurtma berayotganda so'raladi.
+ * Savatcha va buyurtma berish. Akkaunt ixtiyoriy:
+ *  - akkauntsiz: ism, telefon, manzil shu yerda so'raladi + captcha;
+ *  - Telegram orqali kirgan mijoz: ism va telefon o'zi to'ladi, captcha yo'q, buyurtma "Buyurtmalarim" da ko'rinadi.
  * Narx va qoldiq serverdan olinadi; yakuniy hisob-kitob ham serverda.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import { useCustomer } from '../context/CustomerContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../services/api';
-import { formatMoney } from '../utils/format';
+import { formatMoney, formatPhone } from '../utils/format';
 import { Field } from '../components/forms/AuthForm';
 import Captcha from '../components/forms/Captcha';
 import ProductImage from '../components/shop/ProductImage';
@@ -72,6 +74,7 @@ function CartRow({ item, product, onQty, onRemove }) {
 
 export default function CartPage() {
   const { items, count, setQuantity, remove, clear } = useCart();
+  const { customer } = useCustomer();
   const notify = useToast();
   const [products, setProducts] = useState({}); // id -> mahsulot | null (sotuvda emas)
   const [loading, setLoading] = useState(true);
@@ -84,6 +87,16 @@ export default function CartPage() {
   const [done, setDone] = useState(null); // muvaffaqiyatli buyurtma
 
   const ids = items.map((it) => it.product_id).join(',');
+
+  // Kirgan mijoz: bo'sh maydonlarni akkauntdan to'ldiramiz (o'zgartirish mumkin — masalan boshqa qabul qiluvchi)
+  useEffect(() => {
+    if (!customer) return;
+    setForm((f) => ({
+      ...f,
+      customer_name: f.customer_name || customer.fullName,
+      phone: f.phone || formatPhone(customer.phone),
+    }));
+  }, [customer]);
 
   const loadProducts = useCallback(async () => {
     const list = ids ? ids.split(',').map(Number) : [];
@@ -114,18 +127,17 @@ export default function CartPage() {
     setMessage('');
     setErrors({});
     try {
-      const order = await api.checkout({
-        ...form,
-        items: items.map(({ product_id, quantity }) => ({ product_id, quantity })),
-        ...captcha,
-      });
+      const payload = { ...form, items: items.map(({ product_id, quantity }) => ({ product_id, quantity })) };
+      const order = customer ? await api.customer.checkout(payload) : await api.checkout({ ...payload, ...captcha });
       clear();
       setForm(EMPTY_FORM);
-      setDone(order);
+      setDone({ ...order, withAccount: Boolean(customer) });
       notify(`Buyurtma №${order.id} qabul qilindi`);
       window.scrollTo(0, 0);
     } catch (err) {
-      setMessage(err.message);
+      setMessage(customer && err.status === 401
+        ? 'Sessiya tugadi. Qaytadan kiring yoki rasmdagi belgilarni kiritib akkauntsiz yuboring.'
+        : err.message);
       if (err.code === 'VALIDATION_ERROR' && err.details) {
         setErrors(err.details); // captcha hali tekshirilmagan — o'sha rasm amal qiladi
       } else {
@@ -146,8 +158,15 @@ export default function CartPage() {
       <div className="state card done-card">
         <h1>Rahmat! Buyurtma №{done.id} qabul qilindi</h1>
         <p>Jami: <b>{formatMoney(done.total_amount)}</b>. Tez orada siz bilan bog‘lanamiz.</p>
-        <p className="dim">Buyurtma raqamini eslab qoling — qo‘ng‘iroq qilganingizda shu raqamni ayting.</p>
-        <Link to="/" className="btn primary">Katalogga qaytish</Link>
+        {done.withAccount ? (
+          <p className="dim">Holatini «Buyurtmalarim» sahifasida kuzatishingiz mumkin.</p>
+        ) : (
+          <p className="dim">Buyurtma raqamini eslab qoling — qo‘ng‘iroq qilganingizda shu raqamni ayting.</p>
+        )}
+        <div className="done-actions">
+          {done.withAccount && <Link to="/buyurtmalarim" className="btn primary">Buyurtmalarim</Link>}
+          <Link to="/" className={`btn ${done.withAccount ? 'ghost' : 'primary'}`}>Katalogga qaytish</Link>
+        </div>
       </div>
     );
   }
@@ -201,13 +220,20 @@ export default function CartPage() {
           <Field label="Izoh" error={errors.note}>
             <textarea rows={2} value={form.note} onChange={set('note')} placeholder="Masalan: qulay vaqt" maxLength={1000} />
           </Field>
-          <Captcha value={captcha} onChange={setCaptcha} reloadKey={captchaKey} error={errors.captcha} />
+          {!customer && <Captcha value={captcha} onChange={setCaptcha} reloadKey={captchaKey} error={errors.captcha} />}
           {hasProblem && <div className="form-error">Savatchada sotuvda bo‘lmagan yoki yetarli bo‘lmagan mahsulot bor</div>}
           {message && <div className="form-error">{message}</div>}
           <button className="btn primary block" disabled={busy || hasProblem}>
             {busy ? 'Yuborilmoqda…' : 'Buyurtmani tasdiqlash'}
           </button>
-          <p className="dim small-text">Ro‘yxatdan o‘tish shart emas. To‘lov mahsulot yetkazilganda amalga oshiriladi.</p>
+          {customer ? (
+            <p className="dim small-text">Buyurtma akkauntingizga saqlanadi. To‘lov mahsulot yetkazilganda amalga oshiriladi.</p>
+          ) : (
+            <p className="dim small-text">
+              Ro‘yxatdan o‘tish shart emas. <Link to="/kirish" state={{ from: '/savatcha' }}>Telegram orqali kirsangiz</Link>,
+              {' '}ma’lumotlar o‘zi to‘ladi va buyurtmalaringiz tarixi saqlanadi. To‘lov mahsulot yetkazilganda amalga oshiriladi.
+            </p>
+          )}
         </form>
       </div>
     </div>

@@ -34,6 +34,10 @@ function validateTelegram(errors) {
   if (ids && ids.split(',').some((s) => !/^-?\d{1,20}$/.test(s.trim()))) {
     errors.push('TELEGRAM_ADMIN_CHAT_IDS — vergul bilan ajratilgan butun sonlar bo\'lsin (masalan 123456789,-100987654)');
   }
+  const username = String(process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '');
+  if (username && !/^[A-Za-z0-9_]{5,64}$/.test(username)) {
+    errors.push('TELEGRAM_BOT_USERNAME — bot username\'i, masalan jnsavdo_bot (ixtiyoriy: bo\'lmasa getMe dan olinadi)');
+  }
   const threshold = String(process.env.TELEGRAM_LOW_STOCK_THRESHOLD || '').trim();
   if (threshold && !/^\d{1,7}$/.test(threshold)) {
     errors.push('TELEGRAM_LOW_STOCK_THRESHOLD — 0 yoki musbat butun son bo\'lsin (standart 5)');

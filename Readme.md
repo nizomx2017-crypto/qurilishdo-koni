@@ -2,7 +2,7 @@
 
 Qurilish va sanoat materiallari uchun o‘quv internet-do‘kon (MVP).
 
-Mijoz **ro‘yxatdan o‘tmaydi**: katalogdan mahsulot topadi, savatchaga qo‘shadi va buyurtma berayotganda ismi, telefoni va manzilini kiritadi.
+Mijoz **ro‘yxatdan o‘tishi shart emas**: katalogdan mahsulot topadi, savatchaga qo‘shadi va buyurtma berayotganda ismi, telefoni va manzilini kiritadi. Xohlasa **Telegram orqali** kiradi (parol va SMS’siz) va «Mening buyurtmalarim» ni ko‘radi.
 Xodimlar alohida **panelda** (`/panel`, username + parol) o‘z huquqlari doirasida buyurtma, mahsulot va kategoriyalarni boshqaradi.
 Talablar: [docs/umumiy/](docs/umumiy/).
 
@@ -11,6 +11,7 @@ Talablar: [docs/umumiy/](docs/umumiy/).
 | Kim | Nima qila oladi |
 |-----|-----------------|
 | Mijoz (akkauntsiz) | Katalog, kategoriya filtri, qidiruv, mahsulot sahifasi, savatcha (brauzerda), buyurtma berish (captcha bilan) |
+| Mijoz (Telegram orqali kirgan) | Yuqoridagilar + «Mening buyurtmalarim» (`/buyurtmalarim`), buyurtmada ism/telefon o‘zi to‘ladi, captcha’siz |
 | Menejer | Faqat role’iga berilgan huquqlar: buyurtmalar, mahsulotlar, kategoriyalar (ko‘rish / qo‘shish / tahrirlash / o‘chirish / arxivlash / tasdiqlash) |
 | Direktor | Barcha bo‘limlar + menejerlar va ularning huquqlarini boshqarish |
 | Administrator | Hammasi + barcha turdagi xodim va role’lar, kirish urinishlari jurnali |
@@ -171,12 +172,27 @@ Barcha javoblar JSON. Panel so‘rovlarida header: `Authorization: Bearer <acces
 | GET  | `/api/products` | `?search=&category_id=&sort=id\|name\|price&order=asc\|desc&page=1&limit=12` |
 | GET  | `/api/products/:id` | bitta mahsulot |
 | GET  | `/api/auth/captcha` | `{ captchaId, svg }` |
-| POST | `/api/orders` | `{ customer_name, phone, address, note?, items: [{ product_id, quantity }], captchaId, captchaAnswer }` |
+| POST | `/api/orders` | `{ customer_name, phone, address, note?, items: [{ product_id, quantity }], captchaId, captchaAnswer }`. Mijoz tokeni bilan — captcha’siz, buyurtma akkauntga bog‘lanadi |
+| GET  | `/api/telegram/info` | `{ enabled, botUsername }` — «Telegram orqali kirish» havolasi uchun |
 | POST | `/api/telegram/webhook` | faqat Telegram: `X-Telegram-Bot-Api-Secret-Token` sarlavhasi `TELEGRAM_WEBHOOK_SECRET` ga teng bo‘lmasa `403`. Buyruqlar va tugmalar — pastdagi «Telegram bot» bo‘limida |
 
 Katalogda faqat faol kategoriyadagi faol mahsulotlar va faqat mijozga kerakli maydonlar qaytadi.
 Buyurtma **bitta tranzaksiyada**: mahsulot qatorlari qulflanadi (`FOR UPDATE`), narx va nom **bazadan** olinadi
 (mijoz yuborgan narxga ishonilmaydi), qoldiq tekshiriladi va kamaytiriladi. Yetmasa — `409 OUT_OF_STOCK`.
+
+### Mijoz akkaunti (Telegram orqali kirish)
+
+| Metod | Manzil | Tavsif |
+|-------|--------|--------|
+| POST | `/api/customer/auth/start` | `{ loginToken, expiresAt }` (10 daqiqa). Sayt `https://t.me/<bot>?start=login_<loginToken>` ni ochadi |
+| POST | `/api/customer/auth/poll` | `{ loginToken }` → `{ status: 'pending', started }` yoki `{ status: 'confirmed', accessToken, refreshToken, customer }` (bir marta), eskirgan — `410` |
+| POST | `/api/customer/auth/refresh`, `/logout` | `{ refreshToken }` (30 kun, har refresh’da almashadi; eskisi qayta kelsa — barcha sessiyalar yopiladi) |
+| GET/PATCH | `/api/customer/me` | profil; `{ fullName }` |
+| GET | `/api/orders/my`, `/api/orders/my/:id` | faqat o‘z buyurtmalari (`?limit=&offset=`); begona — `404` |
+
+Botda: `/start login_<token>` → akkaunt yo‘q bo‘lsa «📱 Raqamni yuborish» (faqat **o‘z** raqami qabul qilinadi),
+bor bo‘lsa «✅ Kirishni tasdiqlash». Raqam tasdiqlanganda shu raqam bilan avval berilgan akkauntsiz buyurtmalar
+akkauntga bog‘lanadi (`user.customer_verified` hodisasi). Mijoz tokeni xodim tokenidan boshqa kalit bilan imzolanadi.
 
 ### Kirish (xodim)
 

@@ -39,6 +39,7 @@ function config() {
   return {
     token: String(env.TELEGRAM_BOT_TOKEN || '').trim(),
     webhookSecret: String(env.TELEGRAM_WEBHOOK_SECRET || '').trim(),
+    botUsername: String(env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, ''),
     adminChatIds: parseChatIds(env.TELEGRAM_ADMIN_CHAT_IDS),
     lowStockThreshold: /^\d{1,7}$/.test(threshold) ? Number(threshold) : DEFAULT_LOW_STOCK,
     dailyReportTime: TIME_RE.test(reportTime) ? reportTime : DEFAULT_REPORT_TIME,
@@ -238,6 +239,23 @@ async function answerCallbackQuery(callbackQueryId, text, showAlert = false) {
   return Boolean(await callApi('answerCallbackQuery', payload, 'callback'));
 }
 
+let cachedUsername = null;
+
+/**
+ * Bot username'i (saytdagi t.me/<bot> havolasi uchun): TELEGRAM_BOT_USERNAME yoki bir marta getMe dan olinadi.
+ * Bot o'chiq yoki aniqlab bo'lmasa — null.
+ */
+async function botUsername() {
+  const cfg = config();
+  if (!cfg.token) return null;
+  if (cfg.botUsername) return cfg.botUsername;
+  if (!cachedUsername) {
+    const me = await callApi('getMe', {}, 'getMe');
+    if (me && typeof me.username === 'string' && /^[A-Za-z0-9_]{5,64}$/.test(me.username)) cachedUsername = me.username;
+  }
+  return cachedUsername;
+}
+
 async function setMyCommands(commands, scope) {
   return Boolean(await callApi('setMyCommands', { commands, scope }, scope && scope.chat_id ? scope.chat_id : scope.type));
 }
@@ -282,4 +300,5 @@ module.exports = {
   answerCallbackQuery,
   setMyCommands,
   notifyAdmins,
+  botUsername,
 };

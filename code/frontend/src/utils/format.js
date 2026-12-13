@@ -39,3 +39,10 @@ export function formatDate(v) {
   const p = (n) => String(n).padStart(2, '0');
   return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+/** "998907776655" -> "+998 90 777 66 55" (boshqa ko'rinishdagi raqam o'zgarishsiz) */
+export function formatPhone(v) {
+  const d = String(v || '').replace(/\D/g, '');
+  if (d.length !== 12 || !d.startsWith('998')) return v ? `+${d}` : '';
+  return `+998 ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}`;
+}

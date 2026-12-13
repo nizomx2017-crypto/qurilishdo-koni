@@ -37,6 +37,14 @@ Hisobotni README yoki eski xulosaga ko‘r-ko‘rona tayanib bermang: ishchi dar
 - Hodisalar: `core/bus.js` (transactional outbox, `event_outbox` jadvali). E'lon — tranzaksiya ichida `bus.publish(client, '<modul>.<nom>', payload)`; obuna — modulning `index.js` ida. Handler'lar idempotent bo'lsin.
 - Har o'zgarishdan keyin: `npm run check:boundaries && npm test`.
 
+## Mijoz akkaunti
+
+- Ixtiyoriy: akkauntsiz buyurtma (captcha bilan) saqlanib qoladi. Kirish faqat Telegram orqali (`/kirish`): parol va SMS yo'q.
+- Oqim: `POST /api/customer/auth/start` -> `t.me/<bot>?start=login_<token>` -> botda kontakt (faqat o'z raqami: `contact.user_id === from.id`) yoki "Kirishni tasdiqlash" -> sayt `POST /api/customer/auth/poll` bilan sessiyani BIR MARTA oladi. Kod: `user/customers.service.js`, `tgbot/telegram.login.js`, frontend `pages/CustomerLoginPage.jsx`.
+- Mijoz tokeni xodimnikidan boshqa kalit bilan imzolanadi (`HMAC(JWT_ACCESS_SECRET, 'customer-access-v1')`) — ularni aralashtirmang. Frontend'da ham alohida: `qd_c_access` / `qd_c_refresh`, `CustomerContext`.
+- `user.customer_verified` hodisasi -> shop shu raqamli akkauntsiz buyurtmalarni bog'laydi (`orders.linkGuestOrders`).
+- Bot username: `TELEGRAM_BOT_USERNAME` (ixtiyoriy) yoki `getMe`; sayt uni `GET /api/telegram/info` dan oladi.
+
 ## Telegram bot
 
 - Webhook usulida, tashqi kutubxonasiz (Node'ning o‘zidagi `fetch`), `POST /api/telegram/webhook`. To‘liq tavsif — Readme'dagi «Telegram bot» bo‘limida.

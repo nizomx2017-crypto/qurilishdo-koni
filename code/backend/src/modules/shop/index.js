@@ -1,11 +1,13 @@
 /**
- * SHOP moduli — katalog (kategoriya, mahsulot), mijoz buyurtmasi (akkauntsiz), panel CRUD va buyurtmalar.
+ * SHOP moduli — katalog (kategoriya, mahsulot), mijoz buyurtmasi (akkauntsiz yoki akkaunt bilan),
+ * "Mening buyurtmalarim", panel CRUD va buyurtmalar.
  *
  * Marshrutlar:  /api/categories, /api/products  (catalog.routes.js, ochiq)
- *               /api/orders                     (orders.routes.js, ochiq + captcha)
+ *               /api/orders                     (orders.routes.js: ochiq + captcha yoki mijoz tokeni; /my — mijoz)
  *               /api/admin/*                    (admin.routes.js, xodimlar)
  * Jadvallar:    categories, products, cart_items, orders, order_items
- * Bog'liq:      user (authenticate, access tekshiruvi, captcha)
+ * Bog'liq:      user (authenticate, access tekshiruvi, captcha, mijoz tokeni)
+ * Tinglaydi:    user.customer_verified -> shu telefon bilan berilgan akkauntsiz buyurtmalarni akkauntga bog'laydi
  *
  * Public API (require('../shop').api):
  *   orders.changeStatus(id, status, { notify })   — holat o'zgartirishning YAGONA yo'li (o'tish qoidalari, qoldiq)
@@ -17,9 +19,13 @@
  *   shop.order_created         { order, stockChanges: [{ id, name, unit, before, after }] }
  *   shop.order_status_changed  { order, notify: { exceptChatId?, actor? } }
  */
+const bus = require('../../core/bus');
 const orders = require('./orders.service');
 const stats = require('./stats.service');
 const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('./orders.constants');
+
+// Idempotent: faqat hali bog'lanmagan buyurtmalar o'zgaradi
+bus.subscribe('shop', 'linkGuestOrders', 'user.customer_verified', (p) => orders.linkGuestOrders(p.customerId, p.phone));
 
 module.exports = {
   name: 'shop',
