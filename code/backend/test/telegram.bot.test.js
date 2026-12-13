@@ -4,9 +4,9 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
 const t = require('./telegramMock');
-const telegram = require('../src/modules/telegram/telegram.service');
-const reports = require('../src/modules/telegram/telegram.reports');
-const bot = require('../src/modules/telegram/telegram.bot');
+const telegram = require('../src/modules/tgbot/telegram.service');
+const reports = require('../src/modules/tgbot/telegram.reports');
+const bot = require('../src/modules/tgbot/telegram.bot');
 
 const ADMIN = Number(t.ADMIN_CHAT);
 const ADMIN_COMMANDS = ['yangi', 'buyurtma 1', 'buyurtmalar', 'qidir Ali', 'bugun', 'hafta', 'oy', 'top', 'qoldiq', 'holat'];

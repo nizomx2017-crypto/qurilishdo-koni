@@ -8,6 +8,7 @@ Tasdiqlangan stek:
 
 - Frontend: React + Vite, `react-router`, oddiy CSS.
 - Backend: Node.js + Express, JWT (access + refresh rotatsiya), `bcryptjs`, `svg-captcha`, `helmet`, `express-rate-limit`.
-- Testlar: Node.js `node:test` + `supertest`.
+- Testlar: Node.js `node:test` + `supertest`; modul chegaralari — `npm run check:boundaries`.
+- Backend tuzilmasi: modulli monolit (user, shop, tgbot, ops) va transactional outbox — [05-arxitektura.md](05-arxitektura.md).
 - Ma’lumotlar bazasi: PostgreSQL (lokal yoki Supabase).
-- Deploy: backend — Render, frontend — Vercel, baza — Supabase.
+- Deploy: Contabo VPS (Ubuntu 24.04), domen jnsavdo.uz Cloudflare Tunnel orqali; batafsil — ildizdagi `CLAUDE.md` «Deploy» bo‘limi. (Avval: Render + Vercel + Supabase.)

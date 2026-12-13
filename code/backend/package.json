@@ -10,7 +10,8 @@
     "db:migrate": "node scripts/db-migrate.js",
     "db:seed-admin": "node scripts/seed-admin.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
-    "test:smoke": "node scripts/smoke-test.js"
+    "test:smoke": "node scripts/smoke-test.js",
+    "check:boundaries": "node scripts/check-boundaries.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -8,7 +8,7 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
-const { connectionConfig } = require('../src/config/db');
+const { connectionConfig } = require('../src/core/db');
 
 const migrationsDir = path.join(__dirname, '..', '..', 'database', 'migrations');
 

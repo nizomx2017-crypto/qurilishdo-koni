@@ -4,7 +4,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
 const t = require('./telegramMock');
-const telegram = require('../src/modules/telegram/telegram.service');
+const telegram = require('../src/modules/tgbot/telegram.service');
 
 before(async () => {
   await h.setup();
@@ -197,7 +197,7 @@ test('formatlash: summa, Asia/Tashkent sana, chat ID ro\'yxati', () => {
 });
 
 test('env tekshiruvi: Telegram ixtiyoriy, lekin berilgan qiymat formati tekshiriladi', () => {
-  const { validateEnv } = require('../src/config/env');
+  const { validateEnv } = require('../src/core/env');
   t.disableBot();
   assert.deepEqual(validateEnv(), [], 'Telegram sozlanmagan bo\'lsa xato yo\'q');
   process.env.TELEGRAM_BOT_TOKEN = 'notogri token';

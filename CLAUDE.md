@@ -29,14 +29,22 @@ Hisobotni README yoki eski xulosaga ko‘r-ko‘rona tayanib bermang: ishchi dar
 - Backup: har kuni soat 03:30 da, `~/backups` papkasiga.
 - Bazaga ta’sir qiladigan buyruqlar (`db:init`, `DROP`, `DELETE` va h.k.) serverda faqat loyiha egasining aniq ruxsati bilan bajariladi.
 
+## Modullar (backend)
+
+- Backend — modulli monolit: `code/backend/src/modules/{user,shop,tgbot,ops}`, umumiy qism — `src/core/`. Ro'yxat va tartib: `src/core/modules.js`. Batafsil: `docs/umumiy/05-arxitektura.md`.
+- Modul boshqa modulga faqat `require('../<modul>').api` orqali murojaat qiladi (ichki fayllariga emas) va uni `index.js` dagi `dependsOn` ga yozadi.
+- Modul faqat o'z jadvallariga SQL yozadi (`index.js` dagi `tables`). Boshqa modul ma'lumoti kerak bo'lsa — uning API'si yoki hodisa.
+- Hodisalar: `core/bus.js` (transactional outbox, `event_outbox` jadvali). E'lon — tranzaksiya ichida `bus.publish(client, '<modul>.<nom>', payload)`; obuna — modulning `index.js` ida. Handler'lar idempotent bo'lsin.
+- Har o'zgarishdan keyin: `npm run check:boundaries && npm test`.
+
 ## Telegram bot
 
 - Webhook usulida, tashqi kutubxonasiz (Node'ning o‘zidagi `fetch`), `POST /api/telegram/webhook`. To‘liq tavsif — Readme'dagi «Telegram bot» bo‘limida.
-- Kod (`code/backend/src/modules/telegram/`): `telegram.service.js` — Bot API, HTML, 4096 bo‘yicha bo‘lish; `telegram.messages.js` — matn va tugmalar; `telegram.notify.js` — bildirishnomalar; `telegram.reports.js` — statistika va kunlik hisobot; `telegram.bot.js` — buyruqlar, callback, menyu. Holatlar va o‘tishlar: `modules/orders/orders.constants.js`.
+- Kod (`code/backend/src/modules/tgbot/`): `telegram.service.js` — Bot API, HTML, 4096 bo‘yicha bo‘lish; `telegram.messages.js` — matn va tugmalar; `telegram.notify.js` — shop hodisalariga obuna (bildirishnomalar); `telegram.reports.js` — hisobot matnlari va kunlik hisobot (ma'lumot — `shop` API'sidagi `stats`); `telegram.bot.js` — buyruqlar, callback, menyu. Holatlar va o‘tishlar: `modules/shop/orders.constants.js` (tgbot ularni `require('../shop').api` dan oladi).
 - `.env` (hammasi ixtiyoriy): `TELEGRAM_BOT_TOKEN` (bo‘lmasa bot o‘chiq), `TELEGRAM_WEBHOOK_SECRET` (bo‘lmasa webhook 403), `TELEGRAM_ADMIN_CHAT_IDS`, `TELEGRAM_LOW_STOCK_THRESHOLD` (5), `TELEGRAM_DAILY_REPORT_TIME` (20:00), `TELEGRAM_DAILY_REPORT_ENABLED` (true).
 - Huquq: admin funksiyalari faqat `TELEGRAM_ADMIN_CHAT_IDS` dagi chatlarga; boshqalarga faqat `/start`, `/yordam`.
-- Holatni Telegram tugmasi ham faqat `orders.service.changeStatus` orqali o‘zgartiradi (o‘tish qoidalari va qoldiqni qaytarish bitta joyda). Bu qoidani buzmang.
-- Bildirishnomalar commit'dan keyin, await qilinmasdan; Telegram xatolari faqat log'ga. Foydalanuvchi matni har doim `escapeHtml` orqali.
+- Holatni Telegram tugmasi ham faqat shop'ning `orders.changeStatus` (public API) orqali o‘zgartiradi (o‘tish qoidalari va qoldiqni qaytarish bitta joyda). Bu qoidani buzmang.
+- Bildirishnomalar `shop.order_created` / `shop.order_status_changed` hodisalari orqali (buyurtma bilan bitta tranzaksiyada `event_outbox` ga yoziladi, `core/bus` fonda yetkazadi). Telegram xatolari faqat log'ga, qayta yuborilmaydi. Foydalanuvchi matni har doim `escapeHtml` orqali.
 - Kunlik hisobot sanasi `telegram_state` jadvalida (005 migratsiyasi) — serverda `npm run db:migrate` kerak.
 - Webhook'ni ro‘yxatdan o‘tkazish (callback_query ham bo‘lishi SHART, aks holda tugmalar ishlamaydi):
   `curl "https://api.telegram.org/bot<TOKEN>/setWebhook" -d url=https://jnsavdo.uz/api/telegram/webhook -d secret_token=<SECRET> -d 'allowed_updates=["message","callback_query"]'`

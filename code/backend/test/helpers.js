@@ -33,8 +33,9 @@ globalThis.fetch = async () => { throw new Error('Testda tashqi so\'rov taqiqlan
 const supertest = require('supertest');
 const { resetDatabase } = require('../scripts/db-init');
 const app = require('../src/app');
-const db = require('../src/config/db');
-const { hashAnswer } = require('../src/utils/captcha');
+const db = require('../src/core/db');
+const bus = require('../src/core/bus');
+const { hashAnswer } = require('../src/modules/user/captcha');
 
 // Parol doimiy: seed-admin qo'ygan parol bilan admin darhol to'liq ishlaydi
 const ADMIN = { username: 'admin', password: 'Boshlang1ch' };
@@ -53,9 +54,13 @@ function api(ip = newIp()) {
 
 async function setup() {
   await resetDatabase({ log: () => {} });
+  // Modullar orasidagi hodisalar (masalan buyurtma -> Telegram) testda ham server'dagidek yetkaziladi, tezroq
+  bus.start({ pollMs: 20 });
 }
 
 async function teardown() {
+  bus.stop();
+  await bus.drain().catch(() => {});
   await db.pool.end();
 }
 
@@ -94,5 +99,5 @@ async function createStaff(adminToken, { fullName = 'Test Xodim', username, role
 }
 
 module.exports = {
-  app, db, api, newIp, setup, teardown, login, tokenFor, bearer, knownCaptcha, roleIdByName, createStaff, ADMIN,
+  app, db, bus, api, newIp, setup, teardown, login, tokenFor, bearer, knownCaptcha, roleIdByName, createStaff, ADMIN,
 };

@@ -3,9 +3,9 @@ const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { Client } = require('pg');
 const h = require('./helpers');
-const users = require('../src/modules/users/users.service');
+const users = require('../src/modules/user/users.service');
 const { seedAdmin } = require('../scripts/seed-admin');
-const { connectionConfig } = require('../src/config/db');
+const { connectionConfig } = require('../src/core/db');
 
 const SAME_MESSAGE = 'Username yoki parol noto\'g\'ri';
 let admin; // { accessToken, refreshToken }
