@@ -17,7 +17,7 @@ gaplashadi. Bu qoidalarni `npm run check:boundaries` tekshiradi (testlar ham ish
 | Modul | Vazifasi | Jadvallari | Bog‘liq |
 |---|---|---|---|
 | `user` | xodimlar, auth (JWT + refresh), rollar va access’lar, captcha, kirish jurnali; mijoz akkauntlari (Telegram orqali kirish) | users, roles, pages, accesses, role_accesses, refresh_tokens, captchas, login_attempts, customers, customer_sessions, customer_login_requests | — |
-| `shop` | katalog, mahsulot rasmlari, mijoz buyurtmasi, «Mening buyurtmalarim», panel CRUD va buyurtmalar, statistika | categories, products, product_images, cart_items, orders, order_items | user |
+| `shop` | katalog, mahsulot rasmlari, mijoz savatchasi, mijoz buyurtmasi, «Mening buyurtmalarim», panel CRUD va buyurtmalar, statistika | categories, products, product_images, customer_cart_items, cart_items (eski, ishlatilmaydi), orders, order_items | user |
 | `tgbot` | Telegram bot: bildirishnomalar (adminlarga va mijozga), buyruqlar, tugmalar, hisobotlar, mijozning kirishi | telegram_state | user, shop |
 | `ops` | `/api/health`, hodisalar navbati nazorati (`/api/ops/outbox`) | event_outbox | user |
 

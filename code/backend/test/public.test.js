@@ -28,10 +28,10 @@ test('ochiq endpointlar tokensiz 200 va faqat mijozga kerakli maydonlar', async 
   assert.equal(one.body.status, undefined);
 });
 
-test('eski mijoz endpointlari yo\'q: ro\'yxatdan o\'tish va savatcha', async () => {
+test('eski ro\'yxatdan o\'tish yo\'q; savatcha faqat Telegram orqali kirgan mijozga', async () => {
   const c = h.api();
   assert.equal((await c.post('/api/auth/register').send({})).status, 404);
-  assert.equal((await c.get('/api/cart')).status, 404);
+  assert.equal((await c.get('/api/cart')).status, 401); // batafsil: cart.test.js
 });
 
 test('buyurtma: captcha majburiy, narx serverda hisoblanadi, qoldiq kamayadi, captcha bir martalik', async () => {

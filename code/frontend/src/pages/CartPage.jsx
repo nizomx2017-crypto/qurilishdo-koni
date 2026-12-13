@@ -73,7 +73,7 @@ function CartRow({ item, product, onQty, onRemove }) {
 }
 
 export default function CartPage() {
-  const { items, count, setQuantity, remove, clear } = useCart();
+  const { items, count, synced, setQuantity, remove, clear } = useCart();
   const { customer } = useCustomer();
   const notify = useToast();
   const [products, setProducts] = useState({}); // id -> mahsulot | null (sotuvda emas)
@@ -189,6 +189,14 @@ export default function CartPage() {
   return (
     <div className="cart-page">
       <h1>Savatcha</h1>
+      {synced ? (
+        <p className="dim cart-sync">☁️ Savatchangiz akkauntingizda saqlanadi — telefon va kompyuterda bir xil.</p>
+      ) : !customer && (
+        <p className="dim cart-sync">
+          Savatcha faqat shu qurilmada saqlanmoqda. <Link to="/kirish" state={{ from: '/savatcha' }}>Telegram orqali kirsangiz</Link>,
+          {' '}u hamma qurilmangizda ko‘rinadi.
+        </p>
+      )}
       <div className="cart-layout">
         <section className="card cart-list">
           {items.map((item) => (

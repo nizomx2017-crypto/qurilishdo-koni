@@ -12,6 +12,7 @@ const db = require('../../core/db');
 const validate = require('../../core/validate');
 const HttpError = require('../../core/httpError');
 const bus = require('../../core/bus');
+const cart = require('./cart.service');
 const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('./orders.constants');
 
 const checkoutSchema = {
@@ -134,6 +135,9 @@ async function checkout(data, { customerId = null } = {}) {
       await client.query('UPDATE products SET stock_quantity = stock_quantity - $1 WHERE id = $2', [l.quantity, l.id]);
     }
     // Qatorlar qulflangan: "oldin" va "keyin" qoldiq aniq (kam qoldiq chegarasini kesib o'tishni aniqlash uchun)
+    // Kirgan mijoz: buyurtma qilingan mahsulotlar savatchasidan (hamma qurilmada) olinadi
+    await cart.removeOrdered(client, customerId, ids);
+
     const stockChanges = lines.map((l) => ({
       id: l.id, name: l.name, unit: l.unit, before: l.stock_quantity, after: l.stock_quantity - l.quantity,
     }));
