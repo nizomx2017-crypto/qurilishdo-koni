@@ -174,11 +174,16 @@ Barcha javoblar JSON. Panel so‘rovlarida header: `Authorization: Bearer <acces
 | GET  | `/api/auth/captcha` | `{ captchaId, svg }` |
 | POST | `/api/orders` | `{ customer_name, phone, address, note?, items: [{ product_id, quantity }], captchaId, captchaAnswer }`. Mijoz tokeni bilan — captcha’siz, buyurtma akkauntga bog‘lanadi |
 | GET  | `/api/telegram/info` | `{ enabled, botUsername }` — «Telegram orqali kirish» havolasi uchun |
+| GET  | `/api/products/:id/image` | mahsulot rasmi (`image_url` shu manzilga ishora qiladi, `?v=<hash>` bilan 1 yil keshlanadi; rate-limit'ga hisoblanmaydi) |
 | POST | `/api/telegram/webhook` | faqat Telegram: `X-Telegram-Bot-Api-Secret-Token` sarlavhasi `TELEGRAM_WEBHOOK_SECRET` ga teng bo‘lmasa `403`. Buyruqlar va tugmalar — pastdagi «Telegram bot» bo‘limida |
 
 Katalogda faqat faol kategoriyadagi faol mahsulotlar va faqat mijozga kerakli maydonlar qaytadi.
 Buyurtma **bitta tranzaksiyada**: mahsulot qatorlari qulflanadi (`FOR UPDATE`), narx va nom **bazadan** olinadi
 (mijoz yuborgan narxga ishonilmaydi), qoldiq tekshiriladi va kamaytiriladi. Yetmasa — `409 OUT_OF_STOCK`.
+
+Mahsulot rasmi panelda yuklanadi: `PUT /api/admin/products/:id/image` (tana — rasmning o‘zi, `Content-Type: image/jpeg|png|webp`,
+2 MB gacha), `DELETE /api/admin/products/:id/image` — ikkalasi `PRODUCT_UPDATE`. Rasm bazada (`product_images`) saqlanadi —
+kunlik `pg_dump` backup'ga o‘zi kiradi; turi fayl baytlaridan tekshiriladi.
 
 ### Mijoz akkaunti (Telegram orqali kirish)
 
@@ -193,6 +198,7 @@ Buyurtma **bitta tranzaksiyada**: mahsulot qatorlari qulflanadi (`FOR UPDATE`), 
 Botda: `/start login_<token>` → akkaunt yo‘q bo‘lsa «📱 Raqamni yuborish» (faqat **o‘z** raqami qabul qilinadi),
 bor bo‘lsa «✅ Kirishni tasdiqlash». Raqam tasdiqlanganda shu raqam bilan avval berilgan akkauntsiz buyurtmalar
 akkauntga bog‘lanadi (`user.customer_verified` hodisasi). Mijoz tokeni xodim tokenidan boshqa kalit bilan imzolanadi.
+Akkaunt bilan berilgan buyurtma bo‘yicha mijozga botda xabar boradi: «qabul qilindi» va har holat o‘zgarishi.
 
 ### Kirish (xodim)
 

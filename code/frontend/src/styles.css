@@ -418,3 +418,12 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .account-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 8px; }
 .account-name { font-weight: 700; }
 .done-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+/* ---------------- Mahsulot rasmi (panel) */
+.image-modal { display: grid; gap: 12px; padding: 16px; }
+.image-box {
+  aspect-ratio: 4 / 3; border: 1px dashed var(--line); border-radius: 10px; background: #faf8f4;
+  display: grid; place-items: center; overflow: hidden;
+}
+.image-box img { width: 100%; height: 100%; object-fit: contain; }
+.image-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }

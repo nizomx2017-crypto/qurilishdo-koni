@@ -7,6 +7,8 @@ Bu hujjat birinchi versiyada bo‘lishi shart funksiyalarni sanaydi.
 - Savatchaga qo‘shish, miqdorni o‘zgartirish va olib tashlash (ro‘yxatdan o‘tmasdan).
 - Buyurtma berish: ism, telefon, manzil va captcha; mijozga buyurtma raqami ko‘rsatiladi.
 - Ixtiyoriy mijoz akkaunti: Telegram orqali kirish, «Mening buyurtmalarim», kirgan mijozga captcha’siz buyurtma.
+- Akkaunt bilan buyurtma bergan mijozga Telegram’da xabar: buyurtma qabul qilindi va holati o‘zgardi (tasdiqlandi, yo‘lga chiqdi, yetkazildi, bekor qilindi).
+- Mahsulot rasmi: panelda 📷 tugmasi orqali yuklash/almashtirish/o‘chirish (`PRODUCT_UPDATE` huquqi bilan); rasm avtomatik kichraytiriladi.
 - Xodimlar paneliga username + doimiy parol bilan kirish; parolni xodim o‘zi ixtiyoriy, Administrator/Direktor esa xodimlar sahifasida almashtiradi.
 - Xodimning kategoriya va mahsulotlarni qo‘shishi, tahrirlashi, arxivlashi hamda o‘chirishi (huquqi bo‘lsa).
 - Xodimning buyurtmalar ro‘yxatini ko‘rishi va holatini o‘zgartirishi (huquqi bo‘lsa).

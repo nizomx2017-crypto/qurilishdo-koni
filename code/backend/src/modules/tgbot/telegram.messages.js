@@ -100,7 +100,39 @@ function lowStockMessage(products, threshold) {
   ].join('\n');
 }
 
+// ---------------------------------------------------------------- mijozning o'ziga (akkaunt bilan buyurtma)
+
+/** Saytdagi "Buyurtmalarim" havolasi (FRONTEND_URL dagi birinchi manzil; bo'lmasa — havolasiz) */
+function myOrdersLink() {
+  const base = String(process.env.FRONTEND_URL || '').split(',')[0].trim().replace(/\/+$/, '');
+  return /^https?:\/\//.test(base) ? `\n\nBarcha buyurtmalaringiz: ${base}/buyurtmalarim` : '';
+}
+
+/** Mijozga: buyurtmasi qabul qilindi */
+function customerOrderCreatedMessage(order) {
+  const lines = (order.items || []).slice(0, 10).map((it) => `• ${esc(it.product_name)} — ${it.quantity} ${esc(it.unit)}`);
+  const more = (order.items || []).length > 10 ? `\n• … yana ${order.items.length - 10} ta` : '';
+  return `🛒 <b>Buyurtmangiz №${order.id} qabul qilindi</b>\n\n${lines.join('\n')}${more}\n\n`
+    + `Jami: <b>${esc(formatMoney(order.total_amount))}</b>\n`
+    + 'Holati o\'zgarganda shu yerga xabar beramiz.' + myOrdersLink();
+}
+
+const CUSTOMER_STATUS_TEXT = {
+  confirmed: (id) => `✅ Buyurtmangiz №${id} <b>tasdiqlandi</b>. Tez orada yetkazib beramiz.`,
+  shipped: (id) => `🚚 Buyurtmangiz №${id} <b>yo'lga chiqdi</b>.`,
+  delivered: (id) => `📦 Buyurtmangiz №${id} <b>yetkazildi</b>. Xaridingiz uchun rahmat!`,
+  cancelled: (id) => `❌ Buyurtmangiz №${id} <b>bekor qilindi</b>. Savolingiz bo'lsa, do'konga murojaat qiling.`,
+};
+
+/** Mijozga: holat o'zgardi (kim o'zgartirgani ko'rsatilmaydi). Noma'lum holat — null */
+function customerStatusMessage(order) {
+  const build = CUSTOMER_STATUS_TEXT[order.status];
+  return build ? build(order.id) + myOrdersLink() : null;
+}
+
 module.exports = {
+  customerOrderCreatedMessage,
+  customerStatusMessage,
   BUTTON_LABELS,
   statusLabel,
   statusKeyboard,

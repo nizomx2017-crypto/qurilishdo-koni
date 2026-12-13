@@ -12,6 +12,7 @@ import DataTable from '../../components/tables/DataTable';
 import Pagination from '../../components/tables/Pagination';
 import RecordForm from '../../components/forms/RecordForm';
 import ConfirmDialog from '../../components/modals/ConfirmDialog';
+import ProductImageModal from '../../components/modals/ProductImageModal';
 
 const INITIAL_QUERY = { page: 1, limit: 10, search: '', sort: 'id', order: 'desc' };
 let metaCache = null; // meta o'zgarmaydi — tablar orasida qayta yuklamaslik uchun
@@ -27,6 +28,7 @@ export default function AdminResourcePage({ resourceKey }) {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null);   // null | 'new' | row
   const [deleting, setDeleting] = useState(null); // null | row
+  const [imaging, setImaging] = useState(null);   // null | mahsulot (rasm oynasi)
   const [busy, setBusy] = useState(false);
 
   // 1) Resurs tavsifini yuklash; tab almashganda holatni tozalash
@@ -130,6 +132,7 @@ export default function AdminResourcePage({ resourceKey }) {
               onSort={onSort}
               onEdit={can('UPDATE') ? (row) => setEditing(row) : undefined}
               onDelete={can('DELETE') ? (row) => setDeleting(row) : undefined}
+              onImage={resourceKey === 'products' && can('UPDATE') ? (row) => setImaging(row) : undefined}
               loading={loading}
             />
             <Pagination
@@ -152,6 +155,18 @@ export default function AdminResourcePage({ resourceKey }) {
           onClose={() => setEditing(null)}
           onSaved={onSaved}
           lockedFields={editing !== 'new' && !can('ARCHIVE') ? ['status'] : []}
+        />
+      )}
+
+      {imaging && (
+        <ProductImageModal
+          product={imaging}
+          onClose={() => setImaging(null)}
+          onSaved={(imageUrl, text) => {
+            notify(text);
+            setImaging((p) => (p ? { ...p, image_url: imageUrl } : p));
+            load();
+          }}
         />
       )}
 

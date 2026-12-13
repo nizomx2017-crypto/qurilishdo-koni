@@ -1,5 +1,5 @@
 // Asosiy jadval: ustunlar registry (meta) dan olinadi, sarlavha bosilsa tartiblanadi.
-// onEdit / onDelete berilmasa (huquq yo'q) — tegishli tugma ko'rsatilmaydi.
+// onEdit / onDelete / onImage berilmasa (huquq yo'q yoki kerak emas) — tegishli tugma ko'rsatilmaydi.
 import { VALUE_LABELS, VALUE_TONE, formatMoney, formatNumber, formatDate } from '../../utils/format';
 
 function Cell({ col, row }) {
@@ -21,9 +21,9 @@ function Cell({ col, row }) {
   }
 }
 
-export default function DataTable({ columns, rows, sort, order, onSort, onEdit, onDelete, loading }) {
+export default function DataTable({ columns, rows, sort, order, onSort, onEdit, onDelete, onImage, loading }) {
   const visible = columns.filter((c) => !c.hidden);
-  const hasActions = Boolean(onEdit || onDelete);
+  const hasActions = Boolean(onEdit || onDelete || onImage);
 
   const header = (name, label, right) => (
     <th key={name} className={right ? 'right' : ''} onClick={() => onSort(name)}>
@@ -53,6 +53,11 @@ export default function DataTable({ columns, rows, sort, order, onSort, onEdit, 
               ))}
               {hasActions && (
                 <td className="right actions">
+                  {onImage && (
+                    <button className="icon-btn" title={row.image_url ? 'Rasmni almashtirish' : 'Rasm qo\'shish'} onClick={() => onImage(row)}>
+                      {row.image_url ? '🖼️' : '📷'}
+                    </button>
+                  )}
                   {onEdit && <button className="icon-btn" title="Tahrirlash" onClick={() => onEdit(row)}>✏️</button>}
                   {onDelete && <button className="icon-btn danger" title="O'chirish" onClick={() => onDelete(row)}>🗑️</button>}
                 </td>

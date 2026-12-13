@@ -16,6 +16,7 @@
  *   authenticateCustomer, optionalCustomer — mijoz tokeni (req.customer)
  *   normalizePhone(raw)             — "+998 90 123-45-67" -> "998901234567"
  *   customerLogin.attachTelegramUser / confirmLogin / verifyContact — tgbot uchun (Telegram orqali kirish)
+ *   customerTelegramChat(customerId) — mijozga bildirishnoma yuborish uchun chat ID (yoki null)
  *
  * Hodisa: user.customer_verified { customerId, phone } — mijoz telefoni Telegram orqali tasdiqlandi
  */
@@ -55,6 +56,7 @@ module.exports = {
     authenticateCustomer,
     optionalCustomer,
     normalizePhone: customers.normalizePhone,
+    customerTelegramChat: customers.telegramChatOf,
     customerLogin: {
       attachTelegramUser: customers.attachTelegramUser,
       confirmLogin: customers.confirmLogin,

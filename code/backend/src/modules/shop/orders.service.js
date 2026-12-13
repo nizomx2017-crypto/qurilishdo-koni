@@ -146,7 +146,10 @@ async function checkout(data, { customerId = null } = {}) {
       })),
     };
     await bus.publish(client, 'shop.order_created', {
-      order: { ...result, customer_name: data.customer_name, phone: data.phone, address: data.address, note: data.note || null },
+      order: {
+        ...result, customer_id: customerId, customer_name: data.customer_name, phone: data.phone,
+        address: data.address, note: data.note || null,
+      },
       stockChanges,
     });
     return result;

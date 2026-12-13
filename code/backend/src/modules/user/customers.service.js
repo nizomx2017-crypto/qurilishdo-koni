@@ -253,6 +253,14 @@ async function updateName(customerId, fullName) {
   return publicCustomer(toCustomer(rows[0]));
 }
 
+/** Mijozga Telegram'da yozish uchun: faol mijozning chat ID'si yoki null */
+async function telegramChatOf(customerId) {
+  const { rows } = await db.query(
+    'SELECT telegram_chat_id FROM customers WHERE id = $1 AND is_active AND telegram_chat_id IS NOT NULL', [customerId]
+  );
+  return rows[0] ? rows[0].telegram_chat_id : null;
+}
+
 /** Davriy tozalash (maintenance.js) */
 async function cleanupExpired(client = db) {
   await client.query(`DELETE FROM customer_login_requests WHERE expires_at < NOW() - INTERVAL '1 day'`);
@@ -262,5 +270,5 @@ async function cleanupExpired(client = db) {
 
 module.exports = {
   normalizePhone, resolveAccessToken, createLoginRequest, attachTelegramUser, confirmLogin, verifyContact,
-  pollLogin, refresh, logout, updateName, findActive, publicCustomer, cleanupExpired, LOGIN_TOKEN_RE,
+  pollLogin, refresh, logout, updateName, findActive, publicCustomer, cleanupExpired, telegramChatOf, LOGIN_TOKEN_RE,
 };
