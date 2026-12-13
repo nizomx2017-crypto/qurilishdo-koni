@@ -4,7 +4,9 @@ Bu hujjat MVPdagi foydalanuvchi huquqlarini belgilaydi.
 
 ## Mijoz
 
-Akkaunti yo‘q, ro‘yxatdan o‘tmaydi va login qilmaydi. Katalogni ko‘radi, qidiradi, savatchani (brauzerda) boshqaradi va buyurtma beradi. Ism, telefon va manzil faqat buyurtma berishda kiritiladi; buyurtma formasi captcha bilan himoyalangan.
+Akkaunt **ixtiyoriy**. Akkauntsiz: katalogni ko‘radi, qidiradi, savatchani (brauzerda) boshqaradi va buyurtma beradi; ism, telefon va manzil buyurtma berishda kiritiladi, forma captcha bilan himoyalangan.
+
+Akkaunt bilan (`/kirish`, faqat **Telegram orqali**: parol va SMS yo‘q, telefon raqamini Telegram’ning «Raqamni yuborish» tugmasi tasdiqlaydi): «Mening buyurtmalarim» sahifasida faqat **o‘z** buyurtmalarini ko‘radi (shu raqam bilan avval akkauntsiz berilganlari ham avtomatik bog‘lanadi), buyurtmada ism va telefon o‘zi to‘ladi, captcha so‘ralmaydi. Mijoz panelga kira olmaydi: uning tokeni xodim tokenidan boshqa kalit bilan imzolanadi.
 
 ## Xodimlar
 

@@ -11,7 +11,9 @@
  *    refresh'ni kutadi; boshqa tablar bilan ham navbat (Web Locks), aks holda server eski refresh tokenni
  *    "o'g'irlangan" deb hisoblab barcha sessiyalarni yopardi;
  *  - refresh ham xato bo'lsa — sessiya tugaydi (onSessionEnd).
- * Mijoz so'rovlari (katalog, buyurtma) tokensiz yuboriladi.
+ * Mijoz so'rovlari (katalog, buyurtma) tokensiz yuboriladi. Mijoz Telegram orqali kirgan bo'lsa — uning
+ * ALOHIDA tokenlari (qd_c_access / qd_c_refresh) bilan: "Mening buyurtmalarim", captcha'siz buyurtma.
+ * Xodim va mijoz sessiyalari bir-biriga aralashmaydi (backendda ham boshqa kalit bilan imzolanadi).
  */
 const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 const ACCESS_KEY = 'qd_access';
@@ -120,6 +122,67 @@ async function authed(method, path, body) {
   }
 }
 
+// ------------------------------------------------------------------ mijoz sessiyasi (xodimnikidan alohida)
+const C_ACCESS_KEY = 'qd_c_access';
+const C_REFRESH_KEY = 'qd_c_refresh';
+
+export const customerTokens = {
+  access: () => storage.get(C_ACCESS_KEY),
+  refresh: () => storage.get(C_REFRESH_KEY),
+  set({ accessToken, refreshToken }) {
+    storage.set(C_ACCESS_KEY, accessToken);
+    if (refreshToken) storage.set(C_REFRESH_KEY, refreshToken);
+  },
+  clear() {
+    storage.set(C_ACCESS_KEY, null);
+    storage.set(C_REFRESH_KEY, null);
+  },
+  REFRESH_KEY: C_REFRESH_KEY,
+};
+
+let onCustomerSessionEnd = () => {};
+export function setCustomerSessionEndHandler(fn) { onCustomerSessionEnd = fn; }
+
+let customerRefreshing = null;
+
+async function customerRotate(staleRefresh) {
+  const current = customerTokens.refresh();
+  if (!current) throw new ApiError('Sessiya tugadi. Qaytadan kiring', 401, { code: 'NO_SESSION' });
+  if (current !== staleRefresh) return;
+  try {
+    customerTokens.set(await send('POST', '/customer/auth/refresh', { refreshToken: current }));
+  } catch (e) {
+    if (e.status === 401) {
+      customerTokens.clear();
+      onCustomerSessionEnd();
+    }
+    throw e;
+  }
+}
+
+function customerRefreshSession() {
+  if (!customerRefreshing) {
+    const stale = customerTokens.refresh();
+    const run = () => customerRotate(stale);
+    const locked = typeof navigator !== 'undefined' && navigator.locks
+      ? navigator.locks.request('qd-c-refresh', run)
+      : run();
+    customerRefreshing = locked.finally(() => { customerRefreshing = null; });
+  }
+  return customerRefreshing;
+}
+
+async function customerAuthed(method, path, body) {
+  if (customerRefreshing) await customerRefreshing.catch(() => {});
+  try {
+    return await send(method, path, body, customerTokens.access());
+  } catch (e) {
+    if (e.status !== 401 || !customerTokens.refresh()) throw e;
+    await customerRefreshSession();
+    return send(method, path, body, customerTokens.access());
+  }
+}
+
 const qs = (params = {}) => {
   const s = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString();
   return s ? `?${s}` : '';
@@ -142,6 +205,23 @@ export const api = {
   products: (params) => send('GET', `/products${qs(params)}`),
   product: (id) => send('GET', `/products/${id}`),
   checkout: (data) => send('POST', '/orders', data),
+
+  // Mijoz akkaunti: Telegram orqali kirish
+  customer: {
+    telegramInfo: () => send('GET', '/telegram/info'),
+    startLogin: () => send('POST', '/customer/auth/start'),
+    pollLogin: (loginToken) => send('POST', '/customer/auth/poll', { loginToken }),
+    me: () => customerAuthed('GET', '/customer/me'),
+    updateName: (fullName) => customerAuthed('PATCH', '/customer/me', { fullName }),
+    orders: (params) => customerAuthed('GET', `/orders/my${qs(params)}`),
+    // Akkaunt bilan buyurtma: captcha so'ralmaydi, buyurtma akkauntga bog'lanadi
+    checkout: (data) => customerAuthed('POST', '/orders', data),
+    logout: async () => {
+      const refreshToken = customerTokens.refresh();
+      customerTokens.clear();
+      if (refreshToken) await send('POST', '/customer/auth/logout', { refreshToken }).catch(() => {});
+    },
+  },
 
   // Panel: mahsulot, kategoriya, buyurtma
   admin: {

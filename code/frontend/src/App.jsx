@@ -1,9 +1,11 @@
 /**
  * Sahifalar xaritasi (react-router):
- *   Ochiq qism (mijoz, login yo'q) — PublicLayout:
+ *   Ochiq qism (mijoz) — PublicLayout. Akkaunt ixtiyoriy:
  *     /                   katalog
  *     /mahsulot/:id       mahsulot sahifasi
- *     /savatcha           savatcha va buyurtma (ism, telefon, manzil shu yerda)
+ *     /savatcha           savatcha va buyurtma (ism, telefon, manzil shu yerda; kirgan mijozga captcha yo'q)
+ *     /kirish             mijozning kirishi — Telegram orqali (parol/SMS yo'q)
+ *     /buyurtmalarim      "Mening buyurtmalarim" (faqat kirgan mijoz)
  *   Xodimlar paneli — /panel/* (username + parol), PanelLayout:
  *     /panel/login, /panel/change-password (ixtiyoriy), /panel/buyurtmalar, /panel/mahsulotlar, /panel/kategoriyalar  — access bo'yicha
  *     /panel/users, /panel/roles  — ADMIN, DIRECTOR;  /panel/login-attempts — ADMIN
@@ -16,6 +18,8 @@ import ProtectedRoute from './components/auth/ProtectedRoute';
 import CatalogPage from './pages/CatalogPage';
 import ProductPage from './pages/ProductPage';
 import CartPage from './pages/CartPage';
+import CustomerLoginPage from './pages/CustomerLoginPage';
+import MyOrdersPage from './pages/MyOrdersPage';
 import NotFoundPage from './pages/NotFoundPage';
 import PanelLoginPage from './pages/panel/LoginPage';
 import ChangePasswordPage from './pages/panel/ChangePasswordPage';
@@ -35,10 +39,10 @@ export default function App() {
         <Route path="/" element={<CatalogPage />} />
         <Route path="/mahsulot/:id" element={<ProductPage />} />
         <Route path="/savatcha" element={<CartPage />} />
+        <Route path="/kirish" element={<CustomerLoginPage />} />
+        <Route path="/buyurtmalarim" element={<MyOrdersPage />} />
         {/* Eski manzillar */}
-        <Route path="/kirish" element={<Navigate to="/panel/login" replace />} />
-        <Route path="/royxatdan-otish" element={<Navigate to="/" replace />} />
-        <Route path="/buyurtmalarim" element={<Navigate to="/" replace />} />
+        <Route path="/royxatdan-otish" element={<Navigate to="/kirish" replace />} />
         <Route path="/admin/*" element={<Navigate to="/panel" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
