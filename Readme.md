@@ -11,7 +11,7 @@ Talablar: [docs/umumiy/](docs/umumiy/).
 | Kim | Nima qila oladi |
 |-----|-----------------|
 | Mijoz (akkauntsiz) | Katalog, kategoriya filtri, qidiruv, mahsulot sahifasi, savatcha (brauzerda), buyurtma berish (captcha bilan) |
-| Mijoz (Telegram orqali kirgan) | Yuqoridagilar + «Mening buyurtmalarim» (`/buyurtmalarim`), buyurtmada ism/telefon o‘zi to‘ladi, captcha’siz |
+| Mijoz (Telegram orqali kirgan) | Yuqoridagilar + «Mening buyurtmalarim» (`/buyurtmalarim`), savatcha akkauntda (hamma qurilmada bir xil), buyurtmada ism/telefon o‘zi to‘ladi, captcha’siz |
 | Menejer | Faqat role’iga berilgan huquqlar: buyurtmalar, mahsulotlar, kategoriyalar (ko‘rish / qo‘shish / tahrirlash / o‘chirish / arxivlash / tasdiqlash) |
 | Direktor | Barcha bo‘limlar + menejerlar va ularning huquqlarini boshqarish |
 | Administrator | Hammasi + barcha turdagi xodim va role’lar, kirish urinishlari jurnali |
@@ -65,7 +65,7 @@ code/
     └── src/
         ├── pages/            # Catalog, Product, Cart (ochiq); panel/* va admin/* (xodimlar); 403, 404
         ├── components/       # layout (Public/Panel), auth (ProtectedRoute, Can), forms (Captcha), shop, tables, modals
-        ├── context/          # Auth, Cart (localStorage), Toast
+        ├── context/          # Auth, Customer, Cart (akkauntsiz — localStorage, kirgan mijoz — server), Toast
         └── services/api.js   # barcha HTTP so'rovlar, tokenlar va refresh navbati
 docs/umumiy/                  # MVP talablari va qarorlar
 render.yaml                   # Render Blueprint (backend)
@@ -194,6 +194,8 @@ kunlik `pg_dump` backup'ga o‘zi kiradi; turi fayl baytlaridan tekshiriladi.
 | POST | `/api/customer/auth/refresh`, `/logout` | `{ refreshToken }` (30 kun, har refresh’da almashadi; eskisi qayta kelsa — barcha sessiyalar yopiladi) |
 | GET/PATCH | `/api/customer/me` | profil; `{ fullName }` |
 | GET | `/api/orders/my`, `/api/orders/my/:id` | faqat o‘z buyurtmalari (`?limit=&offset=`); begona — `404` |
+| GET / PUT | `/api/cart` | mijoz savatchasi `{items:[{product_id,quantity}]}`; PUT — butun ro‘yxatni almashtiradi (≤50 qator, miqdor 1–10000, noma’lum mahsulot tashlab yuboriladi) |
+| POST | `/api/cart/merge` | kirishda akkauntsiz savatchani qo‘shadi (bir xil mahsulotda kattaroq miqdor, ikki barobar qilinmaydi) |
 
 Botda: `/start login_<token>` → akkaunt yo‘q bo‘lsa «📱 Raqamni yuborish» (faqat **o‘z** raqami qabul qilinadi),
 bor bo‘lsa «✅ Kirishni tasdiqlash». Raqam tasdiqlanganda shu raqam bilan avval berilgan akkauntsiz buyurtmalar

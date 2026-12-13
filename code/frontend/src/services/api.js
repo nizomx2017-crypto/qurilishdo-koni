@@ -213,6 +213,13 @@ export const api = {
   product: (id) => send('GET', `/products/${id}`),
   checkout: (data) => send('POST', '/orders', data),
 
+  // Kirgan mijozning savatchasi (serverda, hamma qurilmada bir xil)
+  cart: {
+    get: () => customerAuthed('GET', '/cart'),
+    replace: (items) => customerAuthed('PUT', '/cart', { items }),
+    merge: (items) => customerAuthed('POST', '/cart/merge', { items }),
+  },
+
   // Mijoz akkaunti: Telegram orqali kirish
   customer: {
     telegramInfo: () => send('GET', '/telegram/info'),
