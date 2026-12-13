@@ -40,7 +40,7 @@ test('buyurtma: hodisa shu tranzaksiyada yoziladi va tgbot obunachilariga yetkaz
   await t.waitForCalls(2, 'sendMessage');
   await h.bus.drain();
   const rows = await outbox(`payload->'order'->>'id' = $1`, [String(order.id)]);
-  assert.deepEqual(rows.map((r) => r.subscriber), ['tgbot.newOrder', 'tgbot.lowStock']);
+  assert.deepEqual(rows.map((r) => r.subscriber), ['tgbot.newOrder', 'tgbot.lowStock', 'tgbot.customerOrderCreated']);
   assert.ok(rows.every((r) => r.event === 'shop.order_created' && r.status === 'done'));
   assert.equal(rows[0].payload.order.customer_name, 'Telegram Testov');
 });
@@ -89,7 +89,7 @@ test('panelda holat o\'zgarsa: shop.order_status_changed -> adminlarga xabar', a
   await t.waitForCalls(2, 'sendMessage');
   assert.ok(t.calls('sendMessage').every((c) => c.body.text.includes(`#${order.id}`)));
   const rows = await outbox(`event = 'shop.order_status_changed' AND payload->'order'->>'id' = $1`, [String(order.id)]);
-  assert.equal(rows.length, 1);
+  assert.deepEqual(rows.map((r) => r.subscriber), ['tgbot.statusChange', 'tgbot.customerStatus']);
 });
 
 test('ops: /api/ops/outbox faqat ADMIN uchun; "dead" hodisani qayta yuborish', async () => {

@@ -16,9 +16,9 @@ gaplashadi. Bu qoidalarni `npm run check:boundaries` tekshiradi (testlar ham ish
 
 | Modul | Vazifasi | Jadvallari | Bog‘liq |
 |---|---|---|---|
-| `user` | xodimlar, auth (JWT + refresh), rollar va access’lar, captcha, kirish jurnali | users, roles, pages, accesses, role_accesses, refresh_tokens, captchas, login_attempts | — |
-| `shop` | katalog, mijoz buyurtmasi, panel CRUD va buyurtmalar, statistika | categories, products, cart_items, orders, order_items | user |
-| `tgbot` | Telegram bot: bildirishnomalar, buyruqlar, tugmalar, hisobotlar | telegram_state | shop |
+| `user` | xodimlar, auth (JWT + refresh), rollar va access’lar, captcha, kirish jurnali; mijoz akkauntlari (Telegram orqali kirish) | users, roles, pages, accesses, role_accesses, refresh_tokens, captchas, login_attempts, customers, customer_sessions, customer_login_requests | — |
+| `shop` | katalog, mahsulot rasmlari, mijoz buyurtmasi, «Mening buyurtmalarim», panel CRUD va buyurtmalar, statistika | categories, products, product_images, cart_items, orders, order_items | user |
+| `tgbot` | Telegram bot: bildirishnomalar (adminlarga va mijozga), buyruqlar, tugmalar, hisobotlar, mijozning kirishi | telegram_state | user, shop |
 | `ops` | `/api/health`, hodisalar navbati nazorati (`/api/ops/outbox`) | event_outbox | user |
 
 Umumiy qism `src/core/`: baza ulanishi, sozlamalar, xatolar, rate-limit, validatsiya, modullar ro‘yxati
@@ -33,8 +33,9 @@ ishga tushganda bildirishnoma yuboriladi.
 
 | Hodisa | Kim e’lon qiladi | Kim tinglaydi |
 |---|---|---|
-| `shop.order_created` | shop (buyurtma) | tgbot — yangi buyurtma kartasi, kam qoldiq |
-| `shop.order_status_changed` | shop (panel yoki Telegram tugmasi) | tgbot — holat o‘zgargani haqida xabar |
+| `shop.order_created` | shop (buyurtma) | tgbot — adminlarga yangi buyurtma kartasi, kam qoldiq; mijozga «qabul qilindi» (akkaunt bilan bo‘lsa) |
+| `shop.order_status_changed` | shop (panel yoki Telegram tugmasi) | tgbot — adminlarga holat o‘zgargani; mijozga «tasdiqlandi / yo‘lga chiqdi / …» |
+| `user.customer_verified` | user (mijoz raqami Telegram orqali tasdiqlandi) | shop — shu raqamli akkauntsiz buyurtmalarni akkauntga bog‘laydi |
 
 Yetkazib bo‘lmagan hodisa (handler xato bersa) qayta urinib ko‘riladi, 8 marta muvaffaqiyatsiz bo‘lsa — `dead`.
 Ularni admin `GET /api/ops/outbox?status=dead` da ko‘radi va `POST /api/ops/outbox/:id/retry` bilan qayta yuboradi.

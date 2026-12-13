@@ -42,6 +42,9 @@ const storage = {
 };
 storage.set('qd_token', null); // eski (mijoz akkaunti davridagi) token
 
+/** Backend bergan "/api/..." manzilini (masalan mahsulot rasmi) to'liq manzilga aylantiradi */
+export const assetUrl = (url) => (typeof url === 'string' && url.startsWith('/api/') ? BASE + url.slice(4) : url);
+
 export const tokenStore = {
   access: () => storage.get(ACCESS_KEY),
   refresh: () => storage.get(REFRESH_KEY),
@@ -61,12 +64,16 @@ export function setSessionEndHandler(fn) { onSessionEnd = fn; }
 
 async function send(method, path, body, token) {
   const headers = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // Blob (masalan rasm) — o'zi, o'z turi bilan; qolgani — JSON
+  const isBlob = typeof Blob !== 'undefined' && body instanceof Blob;
+  if (body !== undefined) headers['Content-Type'] = isBlob ? body.type : 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res;
   try {
-    res = await fetch(BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    res = await fetch(BASE + path, {
+      method, headers, body: body === undefined ? undefined : (isBlob ? body : JSON.stringify(body)),
+    });
   } catch {
     throw new ApiError('Serverga ulanib bo\'lmadi. Internet yoki backend ishlayotganini tekshiring.', 0, { code: 'NETWORK' });
   }
@@ -233,6 +240,9 @@ export const api = {
     remove: (resource, id) => authed('DELETE', `/admin/${resource}/${id}`),
     orders: (params) => authed('GET', `/admin/orders${qs(params)}`),
     setOrderStatus: (id, status) => authed('PATCH', `/admin/orders/${id}/status`, { status }),
+    // Mahsulot rasmi: blob — JPEG/PNG/WebP (2 MB gacha)
+    setProductImage: (id, blob) => authed('PUT', `/admin/products/${id}/image`, blob),
+    removeProductImage: (id) => authed('DELETE', `/admin/products/${id}/image`),
   },
 
   // Panel: boshqaruv

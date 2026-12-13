@@ -183,3 +183,42 @@ test('ism o\'zgartirish va Telegram raqami o\'zgarsa akkaunt yangilanadi', async
   const { rows } = await h.db.query('SELECT COUNT(*)::int AS n FROM customers');
   assert.equal(rows[0].n, 1, 'yangi akkaunt ochilmaydi — o\'sha akkaunt yangilanadi');
 });
+
+test('mijozga Telegram xabari: akkaunt bilan buyurtma qabul qilindi va holat o\'zgardi; akkauntsizga — yo\'q', async () => {
+  // Ali (telegram 501) — yuqoridagi testlarda akkaunt ochgan; yangi sessiya olamiz
+  const token = await startLogin();
+  await startCmd(ALI, token);
+  await pressConfirm(ALI, token);
+  const session = (await poll(token)).body;
+  const product = await t.pickProduct();
+
+  t.state.calls = [];
+  const res = await h.api().post('/api/orders').set(bearer(session.accessToken)).send({
+    customer_name: 'Ali', phone: '998935554433', address: 'Toshkent, Olmazor 7', items: [{ product_id: product.id, quantity: 2 }],
+  });
+  assert.equal(res.status, 201);
+  await t.waitFor(() => t.calls('sendMessage').some((c) => String(c.body.chat_id) === String(ALI.id)));
+  const created = t.calls('sendMessage').find((c) => String(c.body.chat_id) === String(ALI.id)).body.text;
+  assert.match(created, new RegExp(`Buyurtmangiz №${res.body.id} qabul qilindi`));
+  assert.match(created, /— 2 /);
+
+  t.state.calls = [];
+  const st = await h.api().patch(`/api/admin/orders/${res.body.id}/status`).set(bearer(staffToken)).send({ status: 'shipped' }).catch(() => null);
+  // new -> shipped o'tishi yo'q: avval tasdiqlaymiz
+  assert.equal(st.status, 400);
+  await h.api().patch(`/api/admin/orders/${res.body.id}/status`).set(bearer(staffToken)).send({ status: 'confirmed' });
+  await t.waitFor(() => t.calls('sendMessage').some((c) => String(c.body.chat_id) === String(ALI.id)));
+  const toAli = t.calls('sendMessage').filter((c) => String(c.body.chat_id) === String(ALI.id));
+  assert.equal(toAli.length, 1);
+  assert.match(toAli[0].body.text, new RegExp(`№${res.body.id} <b>tasdiqlandi</b>`));
+  assert.ok(!/O'zgartirdi/.test(toAli[0].body.text), 'mijozga kim o\'zgartirgani ko\'rsatilmaydi');
+
+  // Akkauntsiz buyurtma: mijozga hech narsa yuborilmaydi (faqat adminlarga)
+  t.state.calls = [];
+  await guestOrder('+998 90 444 44 44');
+  await t.waitForCalls(2, 'sendMessage');
+  await h.bus.drain();
+  await t.settle(50);
+  const admins = new Set([t.ADMIN_CHAT, t.ADMIN_CHAT_2]);
+  assert.ok(t.calls('sendMessage').every((c) => admins.has(String(c.body.chat_id))));
+});

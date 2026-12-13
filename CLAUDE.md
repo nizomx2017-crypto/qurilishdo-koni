@@ -44,6 +44,13 @@ Hisobotni README yoki eski xulosaga ko‘r-ko‘rona tayanib bermang: ishchi dar
 - Mijoz tokeni xodimnikidan boshqa kalit bilan imzolanadi (`HMAC(JWT_ACCESS_SECRET, 'customer-access-v1')`) — ularni aralashtirmang. Frontend'da ham alohida: `qd_c_access` / `qd_c_refresh`, `CustomerContext`.
 - `user.customer_verified` hodisasi -> shop shu raqamli akkauntsiz buyurtmalarni bog'laydi (`orders.linkGuestOrders`).
 - Bot username: `TELEGRAM_BOT_USERNAME` (ixtiyoriy) yoki `getMe`; sayt uni `GET /api/telegram/info` dan oladi.
+- Mijozga Telegram xabari (faqat akkaunt bilan berilgan buyurtma, `orders.customer_id`): "qabul qilindi" va holat o'zgarishi. Obunachilar: `tgbot.customerOrderCreated`, `tgbot.customerStatus` (`telegram.notify.js`); chat ID — `user.api.customerTelegramChat`. Kim o'zgartirgani mijozga ko'rsatilmaydi.
+
+## Mahsulot rasmlari
+
+- Bazada (`product_images`, BYTEA, 008 migratsiyasi) — kunlik `pg_dump` ga o'zi kiradi. `products.image_url` = `/api/products/<id>/image?v=<hash>`.
+- Yuklash: `PUT /api/admin/products/:id/image` (tana — rasmning o'zi, 2 MB gacha), `DELETE` — `PRODUCT_UPDATE`. Turi baytlardan tekshiriladi (JPEG/PNG/WebP). Brauzer oldindan 1200px gacha kichraytiradi (`frontend/src/utils/resizeImage.js`).
+- `GET /api/products/:id/image` umumiy rate-limit'dan OLDIN ulanadi va 1 yil keshlanadi. Huquq middleware'ini `images.routes.js` da `router.use` bilan qo'ymang — `/api/admin/products` ro'yxatini ham to'sib qo'yadi (test bor).
 
 ## Telegram bot
 
