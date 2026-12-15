@@ -42,6 +42,10 @@ img { max-width: 100%; }
   background: repeating-linear-gradient(-45deg, var(--accent) 0 8px, #ffb84a 8px 16px);
   color: var(--accent-ink); font-weight: 800; font-size: 18px;
 }
+.brand-logo {
+  width: 44px; height: 44px; flex-shrink: 0; padding: 6px; border-radius: 10px;
+  background: #fff; object-fit: contain; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+}
 .brand-name { display: block; color: #fff; font-weight: 700; }
 .brand-sub { display: block; font-size: 12px; opacity: .6; }
 .nav { margin-left: auto; display: flex; align-items: center; gap: 4px; }
@@ -427,3 +431,48 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 }
 .image-box img { width: 100%; height: 100%; object-fit: contain; }
 .image-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---------------- Header — yorug' dizayn, katta logo
+   (pastdagi qoidalar yuqoridagi qora header uslubini faqat ochiq qism uchun almashtiradi;
+    xodimlar panelidagi qora yon menyu o'zgarmaydi) */
+.header {
+  background: linear-gradient(180deg, #ffffff 0%, #f7f5f1 100%);
+  color: var(--ink);
+  border-bottom: 3px solid var(--accent);
+  box-shadow: 0 4px 18px rgba(28, 33, 39, .08);
+}
+.header-inner { padding: 12px 16px; }
+.header .brand { gap: 14px; }
+.header .brand-logo {
+  width: 64px; height: 64px; padding: 0; border-radius: 0;
+  background: none; box-shadow: none;
+  filter: drop-shadow(0 3px 4px rgba(28, 33, 39, .22));
+  transition: transform .2s ease;
+}
+.header .brand:hover .brand-logo { transform: translateY(-2px) scale(1.04); }
+.header .brand-name {
+  color: var(--dark); font-size: 22px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15;
+}
+.header .brand-sub {
+  color: var(--accent-2); opacity: 1; font-size: 12px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.header .nav a:not(.btn) { color: var(--ink-2); font-weight: 500; }
+.header .nav a:not(.btn):hover { background: #efebe4; color: var(--ink); }
+.header .nav a.active:not(.btn) { background: #fff4e0; color: var(--accent-ink); box-shadow: inset 0 -2px 0 var(--accent); }
+.header .nav-sep { background: var(--line); }
+.header .nav-user { color: var(--ink); }
+.header .nav .btn.ghost { color: var(--ink); border-color: #d6d0c6; background: #fff; }
+.header .nav .btn.ghost:hover { border-color: var(--accent); }
+.header .menu-btn { color: var(--ink); }
+.header .menu-btn:hover { background: #efebe4 !important; }
+
+@media (max-width: 720px) {
+  .header .brand-logo { width: 48px; height: 48px; }
+  .header .brand-name { font-size: 18px; }
+  .header .brand-sub { font-size: 11px; }
+  .header .nav {
+    background: #fff; border-top: 1px solid var(--line);
+    box-shadow: 0 10px 20px rgba(28, 33, 39, .10);
+  }
+}

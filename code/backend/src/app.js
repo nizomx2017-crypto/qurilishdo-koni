@@ -11,12 +11,15 @@ const { corsOrigins, isProduction } = require('./core/env');
 const limits = require('./core/rateLimits');
 const { loadModules } = require('./core/modules');
 const { notFound, errorHandler } = require('./core/errorHandler');
+const { clientIp } = require('./core/clientIp');
 
 const app = express();
 
 // Render proksi ortida haqiqiy IP'ni olish (rate-limit va login_attempts to'g'ri ishlashi uchun)
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+// Cloudflare ortidagi haqiqiy mijoz IP'si (core/clientIp.js) — rate-limit'lardan OLDIN bo'lishi shart
+app.use(clientIp);
 
 // API faqat JSON qaytaradi. helmet standart sarlavhalari (CSP, nosniff, frameguard...) frontend'ning
 // fetch so'rovlariga xalaqit bermaydi: Cross-Origin-Resource-Policy CORS so'rovlariga ta'sir qilmaydi.

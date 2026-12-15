@@ -25,6 +25,7 @@ let timer = null;
 let running = false;
 const kickTimers = new Set();
 let logger = console;
+let lastErrorLogAt = 0;
 
 function subscribe(module, name, pattern, fn) {
   const key = `${module}.${name}`;
@@ -82,7 +83,12 @@ async function tick() {
   try {
     while ((await processBatch()) > 0) { /* navbat bo'shaguncha */ }
   } catch (err) {
-    if (timer) logger.error(`[bus] dispatcher xatosi: ${err.message}`);
+    // Baza o'chiq paytda har 0.5s da bir xil xato log'ni to'ldirib yubormasin — daqiqasiga ko'pi bilan bittasi
+    const now = Date.now();
+    if (timer && now - lastErrorLogAt > 60 * 1000) {
+      lastErrorLogAt = now;
+      logger.error(`[bus] dispatcher xatosi: ${err.message}`);
+    }
   } finally {
     running = false;
   }

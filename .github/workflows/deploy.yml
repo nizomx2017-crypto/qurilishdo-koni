@@ -20,6 +20,19 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Backend testlari uchun vaqtinchalik PostgreSQL (faqat shu ish davomida yashaydi)
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Tag nomidan muhit va servisni aniqlash
         id: meta
@@ -44,6 +57,31 @@ jobs:
           echo "### $ENV / $SVC  ->  ghcr.io/$OWNER/$NAME:$ENV" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@v4
+
+      # XATOLI KOD SAYTGA CHIQMASIN: testlar yoki build o'tmasa deploy shu yerda to'xtaydi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Backend testlari
+        if: steps.meta.outputs.svc == 'be'
+        working-directory: code/backend
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+        run: |
+          npm ci
+          npm run check:boundaries
+          npm test
+
+      - name: Frontend build tekshiruvi
+        if: steps.meta.outputs.svc == 'fe'
+        working-directory: code/frontend
+        run: |
+          npm ci
+          npm run build
 
       - uses: docker/setup-buildx-action@v4
 

@@ -54,7 +54,16 @@ function errorHandler(err, req, res, next) {
     case '3D000': // invalid_catalog_name (baza yo'q)
       console.error('Bazaga ulanish xatosi:', err.code, err.message);
       return send(res, 503, 'DB_UNAVAILABLE', 'Bazaga ulanib bo\'lmadi. Birozdan keyin urinib ko\'ring');
+    case '57014': // query_canceled (statement_timeout)
+    case '53300': // too_many_connections
+      console.error('Baza band:', err.code, err.message);
+      return send(res, 503, 'DB_BUSY', 'Server hozir band. Birozdan keyin qayta urinib ko\'ring');
     default:
+      // pg pool'dan ulanish olish vaqti tugasa (baza javob bermayapti) — kodi yo'q, matni shunday
+      if (/timeout exceeded when trying to connect|Connection terminated/i.test(String(err.message))) {
+        console.error('Bazaga ulanish xatosi:', err.message);
+        return send(res, 503, 'DB_UNAVAILABLE', 'Bazaga ulanib bo\'lmadi. Birozdan keyin urinib ko\'ring');
+      }
       console.error(err);
       return send(res, 500, 'INTERNAL', 'Serverda kutilmagan xato');
   }

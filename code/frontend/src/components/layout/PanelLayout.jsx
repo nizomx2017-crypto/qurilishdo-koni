@@ -40,7 +40,7 @@ export default function PanelLayout() {
     <div className="panel">
       <aside className={`panel-side ${open ? 'is-open' : ''}`}>
         <Link to="/panel" className="brand">
-          <span className="brand-mark">Q</span>
+          <img className="brand-logo" src="/logo.svg" alt="Qurilishdo‘koni logotipi" />
           <span>
             <span className="brand-name">Qurilishdo‘koni</span>
             <span className="brand-sub">xodimlar paneli</span>

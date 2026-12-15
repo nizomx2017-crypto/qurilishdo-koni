@@ -31,7 +31,18 @@ function connectionConfig(database) {
   };
 }
 
-const pool = new Pool({ ...connectionConfig(), max: Number(process.env.DB_POOL_MAX || 10) });
+// Vaqt chegaralari: baza "qotib" qolsa so'rovlar cheksiz osilib turmasin (aks holda pool to'lib, sayt butunlay to'xtaydi)
+//  - connectionTimeoutMillis: pool'dan ulanish olish yoki yangi ulanish ochish uchun ko'pi bilan 10s;
+//  - statement_timeout: bitta SQL so'rov ko'pi bilan 30s (DB_STATEMENT_TIMEOUT_MS bilan o'zgartiriladi);
+//  - idle_in_transaction_session_timeout: tranzaksiya ochiq qolib ketsa qulflarni 60s da bo'shatadi.
+const pool = new Pool({
+  ...connectionConfig(),
+  max: Number(process.env.DB_POOL_MAX || 10),
+  connectionTimeoutMillis: 10 * 1000,
+  idleTimeoutMillis: 30 * 1000,
+  statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS || 30 * 1000),
+  idle_in_transaction_session_timeout: 60 * 1000,
+});
 
 // Bo'sh turgan ulanish uzilsa (masalan Supabase pooler uni yopsa) pool 'error' chiqaradi.
 // Handler bo'lmasa Node jarayoni yiqiladi — shuning uchun faqat logga yozamiz, pool o'zi yangi ulanish ochadi.

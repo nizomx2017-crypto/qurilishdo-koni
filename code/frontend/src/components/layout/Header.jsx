@@ -19,7 +19,7 @@ export default function Header() {
     <header className="header">
       <div className="header-inner">
         <Link to="/" className="brand">
-          <span className="brand-mark">Q</span>
+          <img className="brand-logo" src="/logo.svg" alt="Qurilishdo‘koni logotipi" />
           <span>
             <span className="brand-name">Qurilishdo‘koni</span>
             <span className="brand-sub">qurilish materiallari</span>

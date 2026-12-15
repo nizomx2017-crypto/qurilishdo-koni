@@ -9,15 +9,17 @@
 
 -- Himoya: eski (ombor versiyasidagi) "customers" jadvali qolgan bo'lsa — jimgina o'tib ketmaymiz,
 -- aniq xabar bilan to'xtaymiz (hech narsa o'zgarmaydi, tranzaksiya qaytariladi).
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.tables
-             WHERE table_schema = current_schema() AND table_name = 'customers')
-     AND NOT EXISTS (SELECT 1 FROM information_schema.columns
-             WHERE table_schema = current_schema() AND table_name = 'customers' AND column_name = 'telegram_user_id') THEN
-    RAISE EXCEPTION 'Bazada eski "customers" jadvali bor (boshqa tuzilishda). 007 migratsiyasi to''xtatildi — avval uni ko''rib chiqing';
-  END IF;
-END $$;
+-- Eslatma: bu yerda DO $$ ... $$ (plpgsql) ishlatilmaydi — ba'zi Windows kompyuterlarda tashkilot siyosati
+-- plpgsql.dll ni bloklaydi. Shart bajarilsa, matnni INT ga o'girish ataylab xato beradi va migratsiya to'xtaydi.
+-- (current_schema() qo'shilgani PostgreSQL bu xatoni shart tekshirilmasdan oldin "hisoblab qo'ymasligi" uchun.)
+SELECT CASE
+  WHEN EXISTS (SELECT 1 FROM information_schema.tables
+               WHERE table_schema = current_schema() AND table_name = 'customers')
+   AND NOT EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'customers' AND column_name = 'telegram_user_id')
+  THEN CAST('Bazada eski "customers" jadvali bor (boshqa tuzilishda, sxema: ' || current_schema()
+            || '). 007 migratsiyasi to''xtatildi — avval uni ko''rib chiqing' AS INT)
+END;
 
 -- Mijozlar. phone — faqat raqamlar, 998XXXXXXXXX ko'rinishida (Telegram tasdiqlagan)
 CREATE TABLE IF NOT EXISTS customers (
