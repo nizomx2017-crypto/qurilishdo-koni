@@ -29,7 +29,6 @@ async function transcribe(voice) {
       role: 'user',
       parts: [{ text: PROMPT }, { inline_data: { mime_type: voice.mime_type || 'audio/ogg', data: audio.toString('base64') } }],
     }],
-    timeoutMs: 60000,
   });
   return /^\[bo['‘’`]?sh\]\.?$/i.test(text) ? '' : text.slice(0, MAX_TEXT);
 }

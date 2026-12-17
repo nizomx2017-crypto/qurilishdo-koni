@@ -3,6 +3,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
 const t = require('./telegramMock');
+const geminiApi = require('../src/core/gemini');
 
 const ADMIN = Number(t.ADMIN_CHAT);
 const BOT = { id: Number(t.TOKEN.split(':')[0]), is_bot: true };
@@ -16,6 +17,8 @@ beforeEach(async () => {
   await h.bus.drain();
   t.reset(); t.enableBot();
   process.env.GEMINI_API_KEY = KEY;
+  delete process.env.GEMINI_TIMEOUT_MS;
+  geminiApi.resetCooldown();
   ai = JSON.stringify({ can_answer: false, answer: '' });
   t.state.impl = async (url, opts) => {
     const u = String(url);
@@ -153,4 +156,26 @@ test('Reply qilinmagan ovoz oxirgi savolga tayyorlanadi; ✍ belgisi FE0F\'siz k
   await replyTo(`✍ Savol #${id} — javobingizni yozing`, { text: 'Yana' });
   await t.waitFor(() => sent().some((b) => /yuborildi/.test(b.text)));
   assert.deepEqual((await poll(token)).map((m) => m.text), ['Shveller\n\nbormi?', 'Bor, keling', 'Yana']);
+});
+
+test('model band yoki javob bermasa zaxira model ishlaydi, band model keyingi safar kutilmaydi; kalit xatosida urinilmaydi', async () => {
+  process.env.GEMINI_TIMEOUT_MS = '50';
+  const tried = [];
+  let mode = 'busy';
+  t.state.impl = async (url, opts) => {
+    const model = /models\/([^:]+)/.exec(String(url))[1];
+    tried.push(model);
+    if (mode === 'key') return new Response(JSON.stringify({ error: { message: 'API key not valid' } }), { status: 400 });
+    if (model === 'gemini-3.8-flash') return new Response(JSON.stringify({ error: { message: 'high demand' } }), { status: 503 });
+    if (model === 'gemini-3.6-flash') return new Promise((_, no) => { opts.signal.addEventListener('abort', () => no(opts.signal.reason)); setTimeout(() => {}, 200); });
+    return new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'ok' }] } }] }), { status: 200 });
+  };
+  const contents = [{ role: 'user', parts: [{ text: 'a' }] }];
+  assert.equal(await geminiApi.generate({ contents }), 'ok');
+  assert.deepEqual(tried.splice(0), ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+  assert.equal(await geminiApi.generate({ contents }), 'ok');
+  assert.deepEqual(tried.splice(0), ['gemini-3.5-flash-lite']);
+  mode = 'key';
+  await assert.rejects(geminiApi.generate({ contents }), (e) => /not valid/.test(e.message) && !e.message.includes(KEY));
+  assert.equal(tried.length, 1);
 });
