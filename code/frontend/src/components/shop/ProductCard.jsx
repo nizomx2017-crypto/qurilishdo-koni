@@ -13,7 +13,7 @@ export default function ProductCard({ product, onAdd, busy }) {
       </Link>
       <div className="product-foot">
         <div>
-          <div className="price">{formatMoney(product.price)}</div>
+          <div className="price">{formatMoney(product.price)} <span className="dim unit">/ {product.unit}</span></div>
           <div className={`stock ${out ? 'out' : ''}`}>
             {out ? 'Tugagan' : `Mavjud: ${formatNumber(product.stock_quantity)} ${product.unit}`}
           </div>
