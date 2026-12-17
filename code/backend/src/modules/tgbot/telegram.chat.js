@@ -14,7 +14,7 @@ const chat = require('../chat').api;
 const { customerTelegramChat } = require('../user').api;
 
 const { escapeHtml: esc } = tg;
-const THREAD_RE = /^(?:❓|✍️|🤖|🎙) Savol #([1-9]\d{0,9})(?!\d)(?: \(AI #([1-9]\d{0,9})\))?/u;
+const THREAD_RE = /^(?:❓|✍|🤖|🎙)\uFE0F? Savol #([1-9]\d{0,9})(?!\d)(?: \(AI #([1-9]\d{0,9})\))?/u;
 const CALLBACK_RE = /^ch:([1-9]\d{0,9})(?::([1-9]\d{0,9}))?$/;
 const SEND_VOICE = 'cv';
 const VOICE_HINT = "Xato bo'lsa, shu xabarga Reply qilib to'g'ri matnni yozing.";
@@ -84,11 +84,10 @@ async function handleReply(message, edited) {
   const to = message.reply_to_message;
   const botId = tg.config().token.split(':')[0];
   // Faqat shu botning o'z xabari: guruhda birov "❓ Savol #..." deb yozib chalg'ita olmaydi
-  if (!to || !to.from || String(to.from.id) !== botId) return false;
-  const ref = toRef(THREAD_RE.exec(String(to.text || '')));
-  if (!ref) return false;
-
   const chatId = message.chat.id;
+  const ref = to && to.from && String(to.from.id) === botId ? toRef(THREAD_RE.exec(String(to.text || ''))) : null;
+  if (!ref) return handleLooseVoice(message, edited);
+
   if (edited) {
     await tg.sendMessage(chatId, "⚠️ Yuborilgan javob o'zgarmaydi. Tuzatishni savolga yangi Reply qilib yozing.");
     return true;
@@ -106,6 +105,26 @@ async function handleReply(message, edited) {
   });
   if (status === 'ok') await tg.sendMessage(chatId, `✅ #${ref.threadId}-savolga javobingiz mijozga yuborildi`);
   if (status === 'not_found') await tg.sendMessage(chatId, `#${ref.threadId}-savol topilmadi`);
+  return true;
+}
+
+/**
+ * Savolga Reply qilinmagan ovozli xabar (faqat bot bilan shaxsiy chatda): jim qoldirmaymiz.
+ * Eng oxirgi savolga javob deb olamiz — tasdiqlash xabarida savol matni ko'rinadi, boshqa mijozga ketib qolmaydi.
+ */
+async function handleLooseVoice(message, edited) {
+  const chatId = message.chat.id;
+  if (edited || !message.voice || Number(chatId) < 0) return false;
+  if (!voice.isEnabled()) {
+    await tg.sendMessage(chatId, "⚠️ Ovozli javob ulanmagan (serverda GEMINI_API_KEY yo'q). Savolga Reply qilib, matn bilan yozing.");
+    return true;
+  }
+  const q = await chat.latestQuestion();
+  if (!q) {
+    await tg.sendMessage(chatId, "⚠️ Oxirgi bir kunda savol bo'lmagan. Ovozli javob uchun savol xabariga Reply qiling.");
+    return true;
+  }
+  await previewVoice(chatId, { threadId: q.threadId, correctsId: q.correctsId }, message.voice);
   return true;
 }
 
@@ -128,7 +147,9 @@ async function previewVoice(chatId, ref, v) {
     await tg.sendMessage(chatId, '⚠️ Ovozli xabarda gap eshitilmadi. Qayta yuboring yoki matn bilan yozing.');
     return;
   }
-  await tg.sendMessage(chatId, `${heading('🎙', ref)} — ovozingiz shunday yozildi:\n\n${esc(text)}\n\n<i>${esc(VOICE_HINT)}</i>`, {
+  // Bitta qatorda: birinchi bo'sh qatordan keyin faqat yuboriladigan matn turadi
+  const question = (await chat.lastQuestionOf(ref.threadId)).replace(/\s+/g, ' ').slice(0, 200);
+  await tg.sendMessage(chatId, `${heading('🎙', ref)}\n<b>Mijoz so'ragan:</b> ${esc(question)}\n<b>Ovozingiz shunday yozildi:</b>\n\n${esc(text)}\n\n<i>${esc(VOICE_HINT)}</i>`, {
     reply_markup: { inline_keyboard: [[{ text: '✅ Mijozga yuborish', callback_data: SEND_VOICE }]] },
   });
 }

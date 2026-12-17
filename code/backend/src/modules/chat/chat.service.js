@@ -106,4 +106,20 @@ async function unanswered(limit = 10) {
   return rows;
 }
 
-module.exports = { ask, history, addAnswer, unanswered };
+/** Eng oxirgi savol (admin Reply qilmay ovoz yuborsa). Oxirgi javob AI'niki bo'lsa — correctsId bilan */
+async function latestQuestion() {
+  const { rows: [q] } = await db.query(
+    `SELECT q.thread_id AS "threadId", q.body AS text,
+            (SELECT CASE WHEN l.sender = 'ai' THEN l.id END FROM chat_messages l WHERE l.thread_id = q.thread_id ORDER BY l.id DESC LIMIT 1) AS "correctsId"
+     FROM chat_messages q WHERE q.sender = 'customer' AND q.created_at > NOW() - INTERVAL '1 day' ORDER BY q.id DESC LIMIT 1`);
+  return q || null;
+}
+
+/** Suhbatdagi oxirgi savol matni */
+async function lastQuestionOf(threadId) {
+  const { rows: [q] } = await db.query(
+    `SELECT body FROM chat_messages WHERE thread_id = $1 AND sender = 'customer' ORDER BY id DESC LIMIT 1`, [threadId]);
+  return q ? q.body : '';
+}
+
+module.exports = { ask, history, addAnswer, unanswered, latestQuestion, lastQuestionOf };
