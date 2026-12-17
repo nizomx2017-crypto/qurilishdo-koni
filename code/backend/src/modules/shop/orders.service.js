@@ -13,13 +13,15 @@ const validate = require('../../core/validate');
 const HttpError = require('../../core/httpError');
 const bus = require('../../core/bus');
 const cart = require('./cart.service');
+const { PICKUP_LABEL } = require('../../core/store');
 const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('./orders.constants');
 
 const checkoutSchema = {
   columns: {
     customer_name: { label: 'Ism', type: 'text', required: true, minLength: 2, maxLength: 150 },
     phone:         { label: 'Telefon', type: 'text', required: true, minLength: 7, maxLength: 30 },
-    address:       { label: 'Manzil', type: 'text', required: true, minLength: 5, maxLength: 500 },
+    // Ixtiyoriy: yetkazib berish yo'q, sayt manzil so'ramaydi
+    address:       { label: 'Manzil', type: 'text', maxLength: 500 },
     note:          { label: 'Izoh', type: 'text', maxLength: 1000 },
   },
 };
@@ -123,7 +125,7 @@ async function checkout(data, { customerId = null } = {}) {
       `INSERT INTO orders (user_id, customer_id, customer_name, total_amount, phone, address, note)
        VALUES (NULL, $1, $2, $3, $4, $5, $6)
        RETURNING id, status, total_amount, created_at`,
-      [customerId, data.customer_name, total, data.phone, data.address, data.note || null]
+      [customerId, data.customer_name, total, data.phone, data.address || PICKUP_LABEL, data.note || null]
     );
 
     for (const l of lines) {
@@ -152,7 +154,7 @@ async function checkout(data, { customerId = null } = {}) {
     await bus.publish(client, 'shop.order_created', {
       order: {
         ...result, customer_id: customerId, customer_name: data.customer_name, phone: data.phone,
-        address: data.address, note: data.note || null,
+        address: data.address || PICKUP_LABEL, note: data.note || null,
       },
       stockChanges,
     });

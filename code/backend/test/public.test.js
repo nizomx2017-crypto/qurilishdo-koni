@@ -82,3 +82,14 @@ test('buyurtma: noto\'g\'ri maydonlar captcha\'ni yoqmaydi; qoldiqdan ko\'p -> 4
   assert.equal(tooMany.status, 409);
   assert.equal(tooMany.body.error.code, 'OUT_OF_STOCK');
 });
+
+test('buyurtma manzilsiz ham qabul qilinadi (ofisdan olib ketish)', async () => {
+  const c = h.api();
+  const product = (await c.get('/api/products?limit=50')).body.data.find((p) => p.stock_quantity > 0);
+  const r = await c.post('/api/orders').send({
+    customer_name: 'Vali', phone: '+998901112244', items: [{ product_id: product.id, quantity: 1 }], ...(await h.knownCaptcha()),
+  });
+  assert.equal(r.status, 201);
+  const { rows: [row] } = await h.db.query('SELECT address FROM orders WHERE id = $1', [r.body.id]);
+  assert.match(row.address, /olib ketadi/);
+});

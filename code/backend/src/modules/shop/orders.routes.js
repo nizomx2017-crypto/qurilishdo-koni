@@ -1,6 +1,6 @@
 /**
  * Mijoz buyurtmasi:
- *   POST /api/orders  { customer_name, phone, address, note?, items: [{ product_id, quantity }], captchaId?, captchaAnswer? }
+ *   POST /api/orders  { customer_name, phone, address?, note?, items: [{ product_id, quantity }], captchaId?, captchaAnswer? }
  *     - akkauntsiz: captcha MAJBURIY;
  *     - mijoz tokeni bilan (Authorization: Bearer — Telegram orqali kirgan): captcha so'ralmaydi,
  *       buyurtma akkauntga bog'lanadi. Token eskirgan bo'lsa 401 (sayt yangilab qayta yuboradi).

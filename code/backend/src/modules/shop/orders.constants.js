@@ -15,8 +15,8 @@ const TRANSITIONS = {
 const STATUS_LABELS = {
   new: 'Yangi',
   confirmed: 'Tasdiqlangan',
-  shipped: "Yo'lda",
-  delivered: 'Yetkazildi',
+  shipped: 'Tayyor',
+  delivered: 'Topshirildi',
   cancelled: 'Bekor qilingan',
 };
 

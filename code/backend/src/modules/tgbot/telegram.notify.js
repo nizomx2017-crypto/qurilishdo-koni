@@ -2,7 +2,7 @@
  * Buyurtma bildirishnomalari — shop modulining hodisalariga obuna (core/bus, tgbot/index.js ulaydi):
  *   shop.order_created        -> adminlarga: yangi buyurtma kartasi (+ holat tugmalari) va kam qoldiq ogohlantirishi
  *                                mijozga (akkaunt bilan berilgan bo'lsa): "Buyurtmangiz qabul qilindi"
- *   shop.order_status_changed -> adminlarga: holat o'zgardi; mijozga: "tasdiqlandi / yo'lga chiqdi / ..." 
+ *   shop.order_status_changed -> adminlarga: holat o'zgardi; mijozga: "tasdiqlandi / tayyor / ..." 
  * Hodisa buyurtma bilan bitta tranzaksiyada saqlanadi, shu sababli server o'chib qolsa ham bildirishnoma yo'qolmaydi.
  * Handler'lar hech qachon throw qilmaydi: Telegram xatolari (avvalgidek) faqat log'ga, qayta yuborilmaydi —
  * adminlarga bir xil xabar ikki marta bormasin.

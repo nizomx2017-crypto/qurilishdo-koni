@@ -2,7 +2,7 @@
 
 Qurilish va sanoat materiallari uchun o‘quv internet-do‘kon (MVP).
 
-Mijoz **ro‘yxatdan o‘tishi shart emas**: katalogdan mahsulot topadi, savatchaga qo‘shadi va buyurtma berayotganda ismi, telefoni va manzilini kiritadi. Xohlasa **Telegram orqali** kiradi (parol va SMS’siz) va «Mening buyurtmalarim» ni ko‘radi.
+Mijoz **ro‘yxatdan o‘tishi shart emas**: katalogdan mahsulot topadi, savatchaga qo‘shadi va buyurtma berayotganda ismi va telefonini kiritadi (yetkazib berish yo‘q — ofisdan olib ketiladi). Xohlasa **Telegram orqali** kiradi (parol va SMS’siz) va «Mening buyurtmalarim» ni ko‘radi.
 Xodimlar alohida **panelda** (`/panel`, username + parol) o‘z huquqlari doirasida buyurtma, mahsulot va kategoriyalarni boshqaradi.
 Talablar: [docs/umumiy/](docs/umumiy/).
 
@@ -387,7 +387,7 @@ Ixtiyoriy: `TELEGRAM_BOT_TOKEN` bo‘lmasa bot o‘chiq va hech narsa yuborilmay
 | `/holat` | server uptime, baza (`SELECT 1` va vaqti), Node versiyasi, xotira |
 
 **Inline tugmalar.** Yangi buyurtma xabari va `/buyurtma` javobi ostida faqat ruxsat etilgan keyingi holatlar:
-`new` → ✅ Tasdiqlash / ❌ Bekor qilish, `confirmed` → 🚚 Yo‘lga chiqdi / ❌, `shipped` → 📦 Yetkazildi / ❌.
+`new` → ✅ Tasdiqlash / ❌ Bekor qilish, `confirmed` → 📦 Tayyor / ❌, `shipped` → 🤝 Topshirildi / ❌.
 `callback_data` = `st:<id>:<status>` qat’iy tekshiriladi. Holat panel bilan **bir xil** `orders.service.changeStatus`
 orqali o‘zgaradi (o‘tish qoidalari, bekor qilinganda qoldiq qaytadi); xabar yangi holat, kim va qachon o‘zgartirgani bilan
 yangilanadi. Boshqa admin allaqachon o‘zgartirgan bo‘lsa — «Holat allaqachon o‘zgargan» va joriy holat ko‘rsatiladi.

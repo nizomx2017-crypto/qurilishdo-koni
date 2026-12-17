@@ -8,6 +8,7 @@ import { api } from '../services/api';
 import { useCustomer } from '../context/CustomerContext';
 import { formatDate, formatMoney, formatPhone } from '../utils/format';
 import StatusBadge from '../components/shop/StatusBadge';
+import PickupInfo from '../components/shop/PickupInfo';
 import OrderItems from '../components/shop/OrderItems';
 
 const PAGE = 10;
@@ -70,9 +71,10 @@ export default function MyOrdersPage() {
           <div className="order-body">
             <div className="order-meta">
               <div><span className="dim">Qabul qiluvchi:</span> {o.customer_name}, {o.phone}</div>
-              <div><span className="dim">Manzil:</span> {o.address}</div>
+              <div><span className="dim">Olish:</span> {o.address}</div>
               {o.note && <div><span className="dim">Izoh:</span> {o.note}</div>}
             </div>
+            {!['delivered', 'cancelled'].includes(o.status) && <PickupInfo />}
             <OrderItems order={o} />
           </div>
         </details>

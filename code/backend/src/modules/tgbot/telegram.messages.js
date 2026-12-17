@@ -5,13 +5,15 @@
 const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('../shop').api;
 const { escapeHtml: esc, formatMoney, formatDateTime } = require('./telegram.service');
 
+const { STORE } = require('../../core/store');
+
 const MAX_ORDER_ID = 2147483647;
 
 // Tugma matni — qaysi holatga o'tkazadi
 const BUTTON_LABELS = {
   confirmed: '✅ Tasdiqlash',
-  shipped: "🚚 Yo'lga chiqdi",
-  delivered: '📦 Yetkazildi',
+  shipped: "📦 Tayyor",
+  delivered: '🤝 Topshirildi',
   cancelled: '❌ Bekor qilish',
 };
 
@@ -62,7 +64,7 @@ function orderCard(order, opts = {}) {
     `👤 Mijoz: ${esc(order.customer_name)}`,
     `📞 Telefon: ${esc(order.phone)}`,
   ];
-  if (order.address) lines.push(`📍 Manzil: ${esc(order.address)}`);
+  if (order.address) lines.push(`📍 Olish: ${esc(order.address)}`);
   if (order.note) lines.push(`💬 Izoh: ${esc(order.note)}`);
   if (order.created_at) lines.push(`🕒 Sana: ${formatDateTime(order.created_at)}`);
   lines.push(`📌 Holat: <b>${esc(statusLabel(order.status))}</b>`);
@@ -108,19 +110,22 @@ function myOrdersLink() {
   return /^https?:\/\//.test(base) ? `\n\nBarcha buyurtmalaringiz: ${base}/buyurtmalarim` : '';
 }
 
+/** Qayerdan olib ketish (yetkazib berish yo'q) */
+const pickupText = () => `\n\n📍 Olib ketish manzili: ${esc(STORE.address)}\n📞 ${esc(STORE.phone)} (${esc(STORE.phoneOwner)})`;
+
 /** Mijozga: buyurtmasi qabul qilindi */
 function customerOrderCreatedMessage(order) {
   const lines = (order.items || []).slice(0, 10).map((it) => `• ${esc(it.product_name)} — ${it.quantity} ${esc(it.unit)}`);
   const more = (order.items || []).length > 10 ? `\n• … yana ${order.items.length - 10} ta` : '';
   return `🛒 <b>Buyurtmangiz №${order.id} qabul qilindi</b>\n\n${lines.join('\n')}${more}\n\n`
     + `Jami: <b>${esc(formatMoney(order.total_amount))}</b>\n`
-    + 'Holati o\'zgarganda shu yerga xabar beramiz.' + myOrdersLink();
+    + 'Holati o\'zgarganda shu yerga xabar beramiz.' + pickupText() + myOrdersLink();
 }
 
 const CUSTOMER_STATUS_TEXT = {
-  confirmed: (id) => `✅ Buyurtmangiz №${id} <b>tasdiqlandi</b>. Tez orada yetkazib beramiz.`,
-  shipped: (id) => `🚚 Buyurtmangiz №${id} <b>yo'lga chiqdi</b>.`,
-  delivered: (id) => `📦 Buyurtmangiz №${id} <b>yetkazildi</b>. Xaridingiz uchun rahmat!`,
+  confirmed: (id) => `✅ Buyurtmangiz №${id} <b>tasdiqlandi</b>. Tayyor bo'lganda xabar beramiz.${pickupText()}`,
+  shipped: (id) => `📦 Buyurtmangiz №${id} <b>tayyor</b>. Olib ketishingiz mumkin.${pickupText()}`,
+  delivered: (id) => `🤝 Buyurtmangiz №${id} <b>topshirildi</b>. Xaridingiz uchun rahmat!`,
   cancelled: (id) => `❌ Buyurtmangiz №${id} <b>bekor qilindi</b>. Savolingiz bo'lsa, do'konga murojaat qiling.`,
 };
 
