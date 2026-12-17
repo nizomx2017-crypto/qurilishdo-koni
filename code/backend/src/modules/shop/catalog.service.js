@@ -43,4 +43,12 @@ async function getProduct(id) {
   return toPublic(await crud.getById('products', id, db, { scope: { status: 'active' }, extraWhere: ACTIVE_CATEGORY }));
 }
 
-module.exports = { listCategories, listProducts, getProduct };
+/** AI yordamchi uchun ixcham ro'yxat (aniq qoldiq berilmaydi — faqat bor/yo'q) */
+async function listForAssistant() {
+  const { rows } = await db.query(
+    `SELECT t.name, t.price, t.unit, t.stock_quantity > 0 AS available
+     FROM products t WHERE t.status = 'active' AND ${ACTIVE_CATEGORY} ORDER BY t.category_id, t.id DESC LIMIT 1000`);
+  return rows;
+}
+
+module.exports = { listCategories, listProducts, getProduct, listForAssistant };

@@ -1,6 +1,7 @@
 /**
- * "Savol berish" oynasi (ochiq sahifalarda, pastki o'ng burchak). Savol adminlar Telegram'iga tushadi, javobi shu yerda chiqadi.
- * Suhbat tokeni shu brauzerda (qd_chat). Oyna ochiq — har 5 s, yopiq — har 30 s tekshiriladi; tab ko'rinmasa — tekshirilmaydi.
+ * "Savol berish" oynasi (ochiq sahifalarda, pastki o'ng burchak). Savol adminlar Telegram'iga tushadi, javobi shu yerda chiqadi
+ * (AI yoqilgan bo'lsa avval AI javob beradi, xodim to'g'rilashi mumkin).
+ * Suhbat tokeni shu brauzerda (qd_chat). Oyna ochiq — har 4 s, yopiq — har 30 s tekshiriladi; tab ko'rinmasa — tekshirilmaydi.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../services/api';
@@ -8,6 +9,7 @@ import { useCustomer } from '../../context/CustomerContext';
 import { formatDate } from '../../utils/format';
 import { STORE } from '../../utils/store';
 
+const SENDER = { ai: '🤖 AI yordamchi', admin: '👤 Do‘kon xodimi' };
 const TOKEN_KEY = 'qd_chat';
 const SEEN_KEY = 'qd_chat_seen';
 const read = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
@@ -59,13 +61,13 @@ export default function ChatWidget() {
       }
     };
     load();
-    const timer = setInterval(load, open ? 5000 : 30000);
+    const timer = setInterval(load, open ? 4000 : 30000);
     document.addEventListener('visibilitychange', load);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', load); };
   }, [token, open, reset]);
 
-  const lastAnswer = messages.reduce((id, m) => (m.sender === 'admin' ? m.id : id), 0);
-  const unread = messages.filter((m) => m.sender === 'admin' && m.id > seen).length;
+  const lastAnswer = messages.reduce((id, m) => (m.sender !== 'customer' ? m.id : id), 0);
+  const unread = messages.filter((m) => m.sender !== 'customer' && m.id > seen).length;
 
   useEffect(() => {
     if (open && lastAnswer > seen) {
@@ -126,21 +128,27 @@ export default function ChatWidget() {
     );
   }
 
-  const waiting = messages.length > 0 && messages[messages.length - 1].sender === 'customer';
+  const last = messages[messages.length - 1];
+  const waiting = last?.sender === 'customer';
   return (
     <section className="chat-box" role="dialog" aria-label="Savol berish">
       <div className="chat-head">
-        <div><b>Savolingiz bormi?</b><div>Do‘kon xodimi javob beradi</div></div>
+        <div><b>Savolingiz bormi?</b><div>AI yordamchi yoki do‘kon xodimi javob beradi</div></div>
         <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Yopish">✕</button>
       </div>
       <div className="chat-list" ref={listRef} aria-live="polite">
         <div className="chat-msg admin">Assalomu alaykum! Mahsulot, narx yoki buyurtma bo‘yicha savolingizni yozing.</div>
         {messages.map((m) => (
-          <div key={m.id} className={`chat-msg ${m.sender}`}>
-            {m.text}
+          <div key={m.id} className={`chat-msg ${m.sender} ${m.corrected ? 'corrected' : ''}`}>
+            {SENDER[m.sender] && <b className="chat-from">{SENDER[m.sender]}</b>}
+            <span className="chat-text">{m.text}</span>
+            {m.corrected && <small>⚠️ Bu javob xato edi — xodim to‘g‘riladi, pastda o‘qing</small>}
             <time>{formatDate(m.created_at)}</time>
           </div>
         ))}
+        {last?.sender === 'ai' && (
+          <div className="chat-note">AI xato qilishi mumkin. Xodim ham ko‘radi va kerak bo‘lsa to‘g‘rilaydi.</div>
+        )}
         {waiting && (
           <div className="chat-note">
             ✓ Savolingiz yuborildi. {customer ? 'Javob shu yerga va Telegram’ingizga keladi.' : 'Javob shu yerda chiqadi — keyinroq shu telefondan qayta kirib ko‘ring.'}

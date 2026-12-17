@@ -7,7 +7,7 @@
  * Jadval:      telegram_state
  * Bog'liq:     shop (buyurtmalar, holat o'zgartirish, statistika), user (mijozning Telegram orqali kirishi),
  *              chat (saytdagi savollar, telegram.chat.js) — public API
- * Tinglaydi:   shop.order_created, shop.order_status_changed  (telegram.notify.js); chat.question_asked, chat.answered  (telegram.chat.js)
+ * Tinglaydi:   shop.order_created, shop.order_status_changed  (telegram.notify.js); chat.question_asked, chat.ai_answered, chat.answered  (telegram.chat.js)
  *
  * Public API (require('../tgbot').api):
  *   notifyAdmins(text, opts) — boshqa modullar adminlarga xabar yuborishi uchun (hech qachon throw qilmaydi)
