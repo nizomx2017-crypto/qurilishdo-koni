@@ -140,7 +140,7 @@ async function previewVoice(chatId, ref, v) {
     text = await voice.transcribe(v);
   } catch (err) {
     tg.logError(`ovozni matnga aylantirish: ${err && err.message}`);
-    await tg.sendMessage(chatId, "⚠️ Ovozni matnga aylantirib bo'lmadi, mijozga hech narsa ketmadi. Qayta yuboring yoki matn bilan yozing.");
+    await tg.sendMessage(chatId, "⚠️ Ovozni matnga aylantirib bo'lmadi (sun'iy intellekt xizmati hozir band), mijozga hech narsa ketmadi. Birozdan keyin qayta yuboring yoki matn bilan yozing.");
     return;
   }
   if (!text) {
