@@ -10,6 +10,7 @@
  * Public API (require('../chat').api):
  *   addAnswer({ threadId, text, author, chatId, messageId, correctsId }) -> { status: 'ok' | 'duplicate' | 'not_found' }
  *   unanswered(limit) — javob kutayotgan suhbatlar
+ *   latestQuestion(), lastQuestionOf(threadId) — ovozli javobni tasdiqlash oynasi uchun
  *   ai.isConfigured(), ai.isOn(), ai.setOn(bool)
  *
  * Hodisalar:
@@ -36,6 +37,8 @@ module.exports = {
   api: {
     addAnswer: service.addAnswer,
     unanswered: service.unanswered,
+    latestQuestion: service.latestQuestion,
+    lastQuestionOf: service.lastQuestionOf,
     ai: { isConfigured: assistant.isConfigured, isOn: assistant.isOn, setOn: assistant.setOn },
   },
 };

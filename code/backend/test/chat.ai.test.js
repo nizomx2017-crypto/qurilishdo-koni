@@ -133,3 +133,24 @@ test('ovoz: uzun, bo\'sh yoki xato bo\'lsa admin ogohlantiriladi; kalit yo\'q bo
   delete process.env.GEMINI_API_KEY; await say(/faqat matn/);
   assert.equal((await poll(token)).length, 1);
 });
+
+test('Reply qilinmagan ovoz oxirgi savolga tayyorlanadi; ✍ belgisi FE0F\'siz kelsa ham taniladi; guruhda aralashmaydi', async () => {
+  const { token } = await ask({ text: 'Shveller\n\nbormi?' });
+  await t.waitFor(() => sent().length > 0);
+  const id = /#(\d+)/.exec(sent()[0].text)[1];
+  ai = 'Bor, keling';
+  const loose = (chatId) => t.webhook({ update_id: 5, message: { message_id: (seq += 1), chat: { id: chatId }, from: { id: 42, first_name: 'S' }, voice: { file_id: 'f', duration: 2 } } });
+  await loose(Number(t.ADMIN_CHAT_2));
+  await loose(t.OTHER_CHAT);
+  await t.settle(100);
+  assert.equal(gemini().length, 0);
+  await loose(ADMIN);
+  await t.waitFor(() => sent().some((b) => b.text.startsWith('🎙')));
+  const preview = sent().find((b) => b.text.startsWith('🎙'));
+  assert.ok(preview.text.includes('Shveller bormi?') && preview.text.includes(`#${id}`));
+  await t.webhook({ update_id: 6, callback_query: { id: 'y', from: { id: 42, first_name: 'S' }, data: 'cv', message: { message_id: 7100, chat: { id: ADMIN }, text: plain(preview.text) } } });
+  await t.waitForCalls(1, 'editMessageText');
+  await replyTo(`✍ Savol #${id} — javobingizni yozing`, { text: 'Yana' });
+  await t.waitFor(() => sent().some((b) => /yuborildi/.test(b.text)));
+  assert.deepEqual((await poll(token)).map((m) => m.text), ['Shveller\n\nbormi?', 'Bor, keling', 'Yana']);
+});
