@@ -80,5 +80,5 @@ if (require.main === module) {
     problems.forEach((p) => console.error(`   • ${p}`));
     process.exit(1);
   }
-  console.log('✅ Modul chegaralari toza (user, shop, tgbot, ops)');
+  console.log('✅ Modul chegaralari toza (user, shop, chat, tgbot, ops)');
 }

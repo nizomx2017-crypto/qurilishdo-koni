@@ -5,8 +5,9 @@
  * Marshrut:    POST /api/telegram/webhook  (umumiy rate-limit'dan OLDIN ulanadi)
  *              GET  /api/telegram/info     (sayt uchun: bot username — "Telegram orqali kirish")
  * Jadval:      telegram_state
- * Bog'liq:     shop (buyurtmalar, holat o'zgartirish, statistika), user (mijozning Telegram orqali kirishi) — public API
- * Tinglaydi:   shop.order_created, shop.order_status_changed  (telegram.notify.js)
+ * Bog'liq:     shop (buyurtmalar, holat o'zgartirish, statistika), user (mijozning Telegram orqali kirishi),
+ *              chat (saytdagi savollar, telegram.chat.js) — public API
+ * Tinglaydi:   shop.order_created, shop.order_status_changed  (telegram.notify.js); chat.question_asked, chat.answered  (telegram.chat.js)
  *
  * Public API (require('../tgbot').api):
  *   notifyAdmins(text, opts) — boshqa modullar adminlarga xabar yuborishi uchun (hech qachon throw qilmaydi)
@@ -16,12 +17,13 @@ const telegram = require('./telegram.service');
 const notify = require('./telegram.notify');
 
 notify.register(bus);
+require('./telegram.chat').register(bus);
 
 let reportTimer = null;
 
 module.exports = {
   name: 'tgbot',
-  dependsOn: ['user', 'shop'],
+  dependsOn: ['user', 'shop', 'chat'],
   tables: ['telegram_state'],
 
   routes: () => [

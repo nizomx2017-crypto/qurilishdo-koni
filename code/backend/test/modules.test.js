@@ -29,7 +29,7 @@ test('modul chegaralari toza: ichki fayl, begona jadval va begona hodisa nomi yo
 });
 
 test('modullar to\'g\'ri tartibda yuklangan va marshrutlar o\'z joyida', async () => {
-  assert.deepEqual(h.app.locals.modules.map((m) => m.name), ['user', 'shop', 'tgbot', 'ops']);
+  assert.deepEqual(h.app.locals.modules.map((m) => m.name), ['user', 'shop', 'chat', 'tgbot', 'ops']);
   const health = await h.api().get('/api/health');
   assert.equal(health.status, 200);
   assert.deepEqual(health.body, { status: 'ok', db: 'connected' });

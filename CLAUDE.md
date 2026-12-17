@@ -31,7 +31,7 @@ Hisobotni README yoki eski xulosaga ko‘r-ko‘rona tayanib bermang: ishchi dar
 
 ## Modullar (backend)
 
-- Backend — modulli monolit: `code/backend/src/modules/{user,shop,tgbot,ops}`, umumiy qism — `src/core/`. Ro'yxat va tartib: `src/core/modules.js`. Batafsil: `docs/umumiy/05-arxitektura.md`.
+- Backend — modulli monolit: `code/backend/src/modules/{user,shop,chat,tgbot,ops}`, umumiy qism — `src/core/`. Ro'yxat va tartib: `src/core/modules.js`. Batafsil: `docs/umumiy/05-arxitektura.md`.
 - Modul boshqa modulga faqat `require('../<modul>').api` orqali murojaat qiladi (ichki fayllariga emas) va uni `index.js` dagi `dependsOn` ga yozadi.
 - Modul faqat o'z jadvallariga SQL yozadi (`index.js` dagi `tables`). Boshqa modul ma'lumoti kerak bo'lsa — uning API'si yoki hodisa.
 - Hodisalar: `core/bus.js` (transactional outbox, `event_outbox` jadvali). E'lon — tranzaksiya ichida `bus.publish(client, '<modul>.<nom>', payload)`; obuna — modulning `index.js` ida. Handler'lar idempotent bo'lsin.
@@ -46,6 +46,12 @@ Hisobotni README yoki eski xulosaga ko‘r-ko‘rona tayanib bermang: ishchi dar
 - `user.customer_verified` hodisasi -> shop shu raqamli akkauntsiz buyurtmalarni bog'laydi (`orders.linkGuestOrders`).
 - Bot username: `TELEGRAM_BOT_USERNAME` (ixtiyoriy) yoki `getMe`; sayt uni `GET /api/telegram/info` dan oladi.
 - Mijozga Telegram xabari (faqat akkaunt bilan berilgan buyurtma, `orders.customer_id`): "qabul qilindi" va holat o'zgarishi. Obunachilar: `tgbot.customerOrderCreated`, `tgbot.customerStatus` (`telegram.notify.js`); chat ID — `user.api.customerTelegramChat`. Kim o'zgartirgani mijozga ko'rsatilmaydi.
+
+## Savol-javob (chat)
+
+- Saytdagi «Savol berish» oynasi (`frontend/components/shop/ChatWidget.jsx`) -> `POST /api/chat/messages` -> `chat.question_asked` -> adminlar Telegram'i. Admin savolga Reply qiladi (yoki «Javob yozish» tugmasi) -> `tgbot/telegram.chat.js` -> `chat.api.addAnswer` -> sayt `POST /api/chat/poll` bilan oladi; kirgan mijozga Telegram'da ham boradi. `/savollar` — javobsizlar.
+- Suhbat raqami bot xabarining birinchi qatoridan olinadi (`❓ Savol #N`) — bu formatni o'zgartirsangiz `THREAD_RE` ni ham o'zgartiring.
+- Jadvallar: `chat_threads`, `chat_messages` (010 migratsiyasi). Brauzer tokeni (`qd_chat`) bazada faqat hash ko'rinishida.
 
 ## Mahsulot rasmlari
 

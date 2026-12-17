@@ -8,6 +8,7 @@ const tg = require('./telegram.service');
 const msg = require('./telegram.messages');
 const reports = require('./telegram.reports');
 const login = require('./telegram.login');
+const chat = require('./telegram.chat');
 const { orders } = require('../shop').api;
 const HttpError = require('../../core/httpError');
 
@@ -24,6 +25,7 @@ const COMMANDS = [
   { command: 'yangi', description: 'Yangi (tasdiqlanmagan) buyurtmalar' },
   { command: 'buyurtma', description: 'Buyurtma tafsiloti: /buyurtma <raqam>' },
   { command: 'buyurtmalar', description: 'Oxirgi 5 ta buyurtma' },
+  { command: 'savollar', description: 'Saytdan kelgan, javob kutayotgan savollar' },
   { command: 'qidir', description: 'Qidirish: /qidir <telefon yoki ism>' },
   { command: 'bugun', description: 'Bugungi statistika' },
   { command: 'hafta', description: 'Shu hafta statistikasi' },
@@ -98,6 +100,7 @@ const ADMIN_HANDLERS = {
   yangi: () => cmdNew(),
   buyurtma: (args) => cmdOrder(args),
   buyurtmalar: () => cmdRecent(),
+  savollar: () => chat.unansweredMessage(),
   qidir: (args) => cmdSearch(args),
   bugun: () => reports.periodMessage('today'),
   hafta: () => reports.periodMessage('week'),
@@ -112,14 +115,15 @@ async function reply(chatId, result) {
   return tg.sendMessage(chatId, result.text, { reply_markup: result.reply_markup });
 }
 
-async function handleMessage(message) {
+async function handleMessage(message, edited = false) {
   const chatId = message.chat && message.chat.id;
   if (chatId === undefined || chatId === null) return;
   if (message.contact) return login.handleContact(message);
   const parsed = parseCommand(message.text);
-  if (!parsed) return; // oddiy matnga javob berilmaydi
-
   const isAdmin = tg.isAdminChat(chatId);
+  if (!parsed && isAdmin && (await chat.handleReply(message, edited))) return undefined; // saytdagi savolga javob
+  if (!parsed) return undefined; // oddiy matnga javob berilmaydi
+
   const { command, args } = parsed;
 
   if (command === 'start') {
@@ -155,6 +159,7 @@ async function handleCallback(cq) {
     await tg.answerCallbackQuery(cq.id, "Ruxsat yo'q", true);
     return;
   }
+  if (messageId && (await chat.handleCallback(cq))) return; // "Javob yozish"
   const parsed = msg.parseCallbackData(cq.data);
   if (!parsed || !messageId) {
     await tg.answerCallbackQuery(cq.id, "Noto'g'ri so'rov");
@@ -211,7 +216,7 @@ async function handleUpdate(update) {
     return;
   }
   const message = update.message || update.edited_message;
-  if (message) await handleMessage(message);
+  if (message) await handleMessage(message, !update.message);
 }
 
 /** Server ishga tushganda (token bo'lsa): umumiy menyu — start, yordam; har bir admin chatga — hammasi. Xato — faqat log. */

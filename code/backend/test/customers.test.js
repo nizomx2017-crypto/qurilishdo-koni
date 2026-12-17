@@ -58,6 +58,7 @@ async function guestOrder(phone) {
     items: [{ product_id: product.id, quantity: 1 }], ...(await h.knownCaptcha()),
   });
   assert.equal(res.status, 201);
+  await h.bus.drain(); // adminlarga ketadigan xabarlar keyingi bot javobiga aralashmasin
   return res.body;
 }
 

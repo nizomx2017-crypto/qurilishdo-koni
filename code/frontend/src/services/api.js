@@ -220,6 +220,12 @@ export const api = {
     merge: (items) => customerAuthed('POST', '/cart/merge', { items }),
   },
 
+  // Savol-javob: kirgan mijoz bo'lsa — akkaunt bilan (javob Telegram'ga ham boradi)
+  chat: {
+    send: (data, withAccount) => (withAccount ? customerAuthed : send)('POST', '/chat/messages', data),
+    poll: (token) => send('POST', '/chat/poll', { token }),
+  },
+
   // Mijoz akkaunti: Telegram orqali kirish
   customer: {
     telegramInfo: () => send('GET', '/telegram/info'),
