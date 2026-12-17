@@ -1,6 +1,7 @@
 // Express ilovasi: xavfsizlik middleware'lari shu yerda, marshrutlar esa modullardan (core/modules.js):
 //   user  -> /api/auth, /api/users, /api/roles, /api/accesses, /api/login-attempts
 //   shop  -> /api/categories, /api/products, /api/orders, /api/admin
+//   chat  -> /api/chat (umumiy rate-limit'dan oldin, o'z limiti bilan)
 //   tgbot -> /api/telegram (umumiy rate-limit'dan oldin)
 //   ops   -> /api/health, /api/ops
 const express = require('express');

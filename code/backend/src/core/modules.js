@@ -14,7 +14,7 @@
  *   - modul boshqa modul jadvallariga SQL yozmaydi;
  *   - hodisa nomi e'lon qiluvchi modul nomi bilan boshlanadi (shop.* faqat shop'dan).
  */
-const ORDER = ['user', 'shop', 'tgbot', 'ops'];
+const ORDER = ['user', 'shop', 'chat', 'tgbot', 'ops'];
 
 function loadModules() {
   const mods = ORDER.map((name) => {
