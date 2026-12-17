@@ -1,7 +1,7 @@
 /**
  * Narxlar ro'yxatini (database/seed/narxlar.json) saytga joylaydi:
  *   node scripts/import-narxlar.js --qoldiq=1000 [--namuna-yashir]
- *  - mahsulot SKU bo'yicha topiladi: bor bo'lsa nomi, narxi, birligi va kategoriyasi yangilanadi (QOLDIG'I va rasmi saqlanadi),
+ *  - mahsulot SKU bo'yicha topiladi: bor bo'lsa nomi, narxi, birligi va kategoriyasi yangilanadi (QOLDIG'I va rasmi saqlanadi; rasmlar paneldan yuklanadi),
  *    yo'q bo'lsa --qoldiq dagi qoldiq bilan qo'shiladi. Qayta ishga tushirish xavfsiz.
  *  - --namuna-yashir: dastlabki 29 ta namuna mahsulot va ularning bo'shab qolgan kategoriyalari "inactive" bo'ladi.
  *    Hech narsa o'chirilmaydi — paneldan qaytarsa bo'ladi.
@@ -14,13 +14,13 @@ const { connectionConfig } = require('../src/core/db');
 const items = require(path.join('..', '..', 'database', 'seed', 'narxlar.json'));
 
 const CATEGORIES = {
-  'Dumaloq truba': ['truba', 'Dumaloq po\'lat trubalar'],
-  'Kvadrat profil': ['kvadrat', 'Kvadrat kesimli profil trubalar'],
-  "To'rtburchak profil": ['tortburchak', "To'g'ri to'rtburchak kesimli profil trubalar"],
-  Ugolok: ['ugolok', "Po'lat burchaklik"],
-  Shveller: ['shveller', "Po'lat shvellerlar"],
-  'List metall': ['list', "Po'lat listlar"],
-  Sim: ['sim', "Po'lat sim"],
+  'Dumaloq truba': 'Dumaloq po\'lat trubalar',
+  'Kvadrat profil': 'Kvadrat kesimli profil trubalar',
+  "To'rtburchak profil": "To'g'ri to'rtburchak kesimli profil trubalar",
+  Ugolok: "Po'lat burchaklik",
+  Shveller: "Po'lat shvellerlar",
+  'List metall': "Po'lat listlar",
+  Sim: "Po'lat sim",
 };
 const SAMPLE_SKUS = ['SEM-400', 'SEM-500', 'GIP-30', 'YEL-25', 'GSH-QZL', 'GZB-200', 'PNB-100', 'ARM-12', 'ARM-10', 'PRF-4020',
   'SIM-1', 'BOY-EM20', 'BOY-FS15', 'GRN-10', 'PPR-20', 'PPR-25', 'KRN-12', 'SMS-OSH', 'KBL-325', 'RZT-2', 'AVT-16', 'LED-12',
@@ -36,7 +36,7 @@ async function main() {
   try {
     await client.query('BEGIN');
     const ids = {};
-    for (const [name, [, description]] of Object.entries(CATEGORIES)) {
+    for (const [name, description] of Object.entries(CATEGORIES)) {
       const { rows } = await client.query(
         `INSERT INTO categories (name, description) VALUES ($1, $2)
          ON CONFLICT (name) DO UPDATE SET status = 'active' RETURNING id`, [name, description]);
@@ -46,13 +46,12 @@ async function main() {
     // Katalogda "Avval yangilari" (id DESC) turadi: teskari tartibda qo'shsak, ro'yxat saytda o'z tartibida chiqadi
     for (const it of [...items].reverse()) {
       const { rows } = await client.query(
-        `INSERT INTO products (name, category_id, sku, description, unit, price, stock_quantity, image_url)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO products (name, category_id, sku, description, unit, price, stock_quantity)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (sku) DO UPDATE SET name = EXCLUDED.name, category_id = EXCLUDED.category_id, unit = EXCLUDED.unit,
-           price = EXCLUDED.price, description = EXCLUDED.description, status = 'active',
-           image_url = COALESCE(products.image_url, EXCLUDED.image_url)
+           price = EXCLUDED.price, description = EXCLUDED.description, status = 'active'
          RETURNING (xmax = 0) AS inserted`,
-        [it.name, ids[it.category], it.sku, `${it.name}. Narx 1 ${it.unit} uchun.`, it.unit, it.price, stock, `/katalog/${CATEGORIES[it.category][0]}.svg`]);
+        [it.name, ids[it.category], it.sku, `${it.name}. Narx 1 ${it.unit} uchun.`, it.unit, it.price, stock]);
       if (rows[0].inserted) added += 1;
     }
     let hidden = 0;

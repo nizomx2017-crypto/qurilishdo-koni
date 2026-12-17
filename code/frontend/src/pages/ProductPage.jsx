@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../services/api';
-import { formatMoney, formatNumber } from '../utils/format';
+import { formatMoney } from '../utils/format';
 import ProductImage from '../components/shop/ProductImage';
 import useAddToCart from '../components/shop/useAddToCart';
 
@@ -39,7 +39,7 @@ export default function ProductPage() {
           {product.sku && <div className="dim">Kod: {product.sku}</div>}
           <div className="price big">{formatMoney(product.price)} <span className="dim">/ {product.unit}</span></div>
           <div className={`stock ${out ? 'out' : ''}`}>
-            {out ? 'Hozircha tugagan' : `Omborda: ${formatNumber(product.stock_quantity)} ${product.unit}`}
+            {out ? 'Hozircha tugagan' : 'Mavjud'}
           </div>
           {product.description && <p className="description">{product.description}</p>}
 
