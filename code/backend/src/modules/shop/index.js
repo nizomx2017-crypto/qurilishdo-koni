@@ -15,6 +15,7 @@
  *   orders.changeStatus(id, status, { notify })   — holat o'zgartirishning YAGONA yo'li (o'tish qoidalari, qoldiq)
  *   orders.findById, orders.recent, orders.listByStatus, orders.search
  *   stats.periodStats, stats.topProducts, stats.lowStockProducts
+ *   listForAssistant() — sotuvdagi mahsulotlar: nomi, narxi, birligi, bor/yo'q (AI yordamchi uchun)
  *   STATUSES, TRANSITIONS, STATUS_LABELS
  *
  * E'lon qiladigan hodisalar (core/bus):
@@ -23,6 +24,7 @@
  */
 const bus = require('../../core/bus');
 const orders = require('./orders.service');
+const catalog = require('./catalog.service');
 const stats = require('./stats.service');
 const { STATUSES, TRANSITIONS, STATUS_LABELS } = require('./orders.constants');
 
@@ -53,6 +55,7 @@ module.exports = {
       listByStatus: orders.listByStatus,
       search: orders.search,
     },
+    listForAssistant: catalog.listForAssistant,
     stats,
     STATUSES,
     TRANSITIONS,

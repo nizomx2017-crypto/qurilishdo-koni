@@ -52,6 +52,14 @@ function validateTelegram(errors) {
   }
 }
 
+// AI yordamchi va ovozli javob (Google Gemini) — IXTIYORIY
+function validateGemini(errors) {
+  const key = String(process.env.GEMINI_API_KEY || '').trim();
+  if (key && !/^[A-Za-z0-9._-]{20,300}$/.test(key)) errors.push("GEMINI_API_KEY formati noto'g'ri (aistudio.google.com dagi kalitni to'liq nusxalang)");
+  const limit = String(process.env.AI_DAILY_LIMIT || '').trim();
+  if (limit && !/^[1-9]\d{0,5}$/.test(limit)) errors.push("AI_DAILY_LIMIT — musbat butun son bo'lsin (standart 200)");
+}
+
 /** Yetishmayotgan yoki zaif sozlamalar ro'yxati (bo'sh massiv — hammasi joyida) */
 function validateEnv() {
   const errors = [];
@@ -66,6 +74,7 @@ function validateEnv() {
     errors.push('JWT_ACCESS_SECRET va CAPTCHA_SECRET har xil bo\'lsin');
   }
   validateTelegram(errors);
+  validateGemini(errors);
   if (isProduction) {
     if (!process.env.DATABASE_URL) errors.push('DATABASE_URL o\'rnatilmagan (Supabase -> Connect -> Session pooler)');
     if (!corsOrigins.length) errors.push('FRONTEND_URL o\'rnatilmagan (masalan https://qurilishdokoni.vercel.app)');

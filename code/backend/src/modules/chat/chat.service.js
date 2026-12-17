@@ -6,7 +6,7 @@ const HttpError = require('../../core/httpError');
 
 const MAX_QUESTION = 1000;
 const MAX_ANSWER = 4096;
-const MAX_WAITING = 10; // admin javob bermaguncha ketma-ket shuncha xabar
+const MAX_WAITING = 10; // javob kelmaguncha ketma-ket shuncha xabar
 const HISTORY = 100;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const PHONE_RE = /^\+?[\d\s()-]{7,30}$/;
@@ -15,7 +15,7 @@ const hash = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const clean = (v) => (typeof v === 'string' ? v.trim() : '');
 const notFound = () => new HttpError(404, 'Suhbat topilmadi', undefined, 'CHAT_NOT_FOUND');
 // Mijozga admin ismi qaytarilmaydi
-const publicMessage = (r) => ({ id: r.id, sender: r.sender, text: r.body, created_at: r.created_at });
+const publicMessage = (r) => ({ id: r.id, sender: r.sender, text: r.body, created_at: r.created_at, corrected: Boolean(r.corrected_at) });
 
 function readQuestion(body) {
   const text = clean(body.text);
@@ -46,7 +46,7 @@ async function ask(body, customer) {
       if (!thread || (thread.customer_id && thread.customer_id !== (customer && customer.id))) throw notFound();
       const { rows: [w] } = await client.query(
         `SELECT COUNT(*)::int AS n FROM chat_messages WHERE thread_id = $1 AND sender = 'customer'
-           AND id > COALESCE((SELECT MAX(id) FROM chat_messages WHERE thread_id = $1 AND sender = 'admin'), 0)`, [thread.id]);
+           AND id > COALESCE((SELECT MAX(id) FROM chat_messages WHERE thread_id = $1 AND sender <> 'customer'), 0)`, [thread.id]);
       if (w.n >= MAX_WAITING) throw new HttpError(429, 'Savollaringiz yuborilgan. Iltimos, javobni kuting', undefined, 'CHAT_WAIT');
     } else {
       token = crypto.randomBytes(32).toString('base64url');
@@ -60,7 +60,7 @@ async function ask(body, customer) {
     const { rows: [message] } = await client.query(
       `INSERT INTO chat_messages (thread_id, sender, body) VALUES ($1, 'customer', $2) RETURNING *`, [thread.id, q.text]);
     await bus.publish(client, 'chat.question_asked', {
-      threadId: thread.id, text: q.text, name: saved.name, phone: saved.phone, hasAccount: Boolean(saved.customer_id),
+      threadId: thread.id, messageId: message.id, text: q.text, name: saved.name, phone: saved.phone, hasAccount: Boolean(saved.customer_id),
     });
     return { token, message: publicMessage(message) };
   });
@@ -75,8 +75,8 @@ async function history(token) {
   return rows.reverse().map(publicMessage);
 }
 
-/** Admin javobi (Telegram). chatId + messageId — bir xabar ikki marta yozilmasligi uchun */
-async function addAnswer({ threadId, text, author, chatId, messageId }) {
+/** Admin javobi (Telegram). chatId + messageId — bir xabar ikki marta yozilmasligi uchun; correctsId — to'g'rilanayotgan AI javobi */
+async function addAnswer({ threadId, text, author, chatId, messageId, correctsId = null }) {
   return db.withTransaction(async (client) => {
     const { rows: [thread] } = await client.query('SELECT id, customer_id FROM chat_threads WHERE id = $1 FOR UPDATE', [threadId]);
     if (!thread) return { status: 'not_found' };
@@ -86,8 +86,10 @@ async function addAnswer({ threadId, text, author, chatId, messageId }) {
        VALUES ($1, 'admin', $2, $3, $4, $5) ON CONFLICT (tg_chat_id, tg_message_id) DO NOTHING`,
       [thread.id, body, String(author || '').slice(0, 200), chatId, messageId]);
     if (!rowCount) return { status: 'duplicate' };
+    const fixed = correctsId ? await client.query(
+      `UPDATE chat_messages SET corrected_at = NOW() WHERE id = $1 AND thread_id = $2 AND sender = 'ai'`, [correctsId, thread.id]) : null;
     await bus.publish(client, 'chat.answered', {
-      threadId: thread.id, customerId: thread.customer_id, text: body, author, exceptChatId: chatId,
+      threadId: thread.id, customerId: thread.customer_id, text: body, author, exceptChatId: chatId, corrected: Boolean(fixed && fixed.rowCount),
     });
     return { status: 'ok' };
   });

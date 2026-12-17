@@ -518,3 +518,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
   .chat-box { right: 0; left: 0; bottom: 0; width: auto; height: min(620px, 88dvh); border-radius: 14px 14px 0 0; }
   .chat-who input { font-size: 16px; }
 }
+.chat-msg.ai { align-self: flex-start; background: var(--info-bg); border: 1px solid #b6dcf5; }
+.chat-from { display: block; margin-bottom: 2px; font-size: 12px; opacity: .75; }
+.chat-msg.corrected .chat-text { text-decoration: line-through; opacity: .6; }
+.chat-msg small { display: block; margin-top: 4px; font-size: 12px; color: var(--warn); }

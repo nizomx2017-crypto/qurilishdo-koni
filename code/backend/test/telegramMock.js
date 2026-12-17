@@ -21,7 +21,7 @@ const okResponse = () => new Response(JSON.stringify({ ok: true, result: { messa
 function install() {
   globalThis.fetch = async (url, opts) => {
     const u = String(url);
-    state.calls.push({ url: u, method: u.split('/').pop(), body: JSON.parse(opts.body) });
+    state.calls.push({ url: u, method: u.split('/').pop(), body: opts && opts.body ? JSON.parse(opts.body) : {} });
     return state.impl(url, opts);
   };
 }

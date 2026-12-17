@@ -28,6 +28,9 @@ delete process.env.TELEGRAM_ADMIN_CHAT_IDS;
 delete process.env.TELEGRAM_LOW_STOCK_THRESHOLD;
 delete process.env.TELEGRAM_DAILY_REPORT_TIME;
 delete process.env.TELEGRAM_DAILY_REPORT_ENABLED;
+delete process.env.GEMINI_API_KEY;
+delete process.env.GEMINI_MODEL;
+delete process.env.AI_DAILY_LIMIT;
 globalThis.fetch = async () => { throw new Error('Testda tashqi so\'rov taqiqlangan (fetch mock qilinmagan)'); };
 
 const supertest = require('supertest');

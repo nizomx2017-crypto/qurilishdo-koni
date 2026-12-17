@@ -51,7 +51,9 @@ Hisobotni README yoki eski xulosaga ko‘r-ko‘rona tayanib bermang: ishchi dar
 
 - Saytdagi «Savol berish» oynasi (`frontend/components/shop/ChatWidget.jsx`) -> `POST /api/chat/messages` -> `chat.question_asked` -> adminlar Telegram'i. Admin savolga Reply qiladi (yoki «Javob yozish» tugmasi) -> `tgbot/telegram.chat.js` -> `chat.api.addAnswer` -> sayt `POST /api/chat/poll` bilan oladi; kirgan mijozga Telegram'da ham boradi. `/savollar` — javobsizlar.
 - Suhbat raqami bot xabarining birinchi qatoridan olinadi (`❓ Savol #N`) — bu formatni o'zgartirsangiz `THREAD_RE` ni ham o'zgartiring.
-- Jadvallar: `chat_threads`, `chat_messages` (010 migratsiyasi). Brauzer tokeni (`qd_chat`) bazada faqat hash ko'rinishida.
+- AI yordamchi (`chat/assistant.js`, `core/gemini.js`; `GEMINI_API_KEY` bo'lsa): savolga admindan oldin katalog asosida javob beradi, bilmasa jim turadi; javobi adminlarga boradi, unga Reply = to'g'rilash (`corrected_at`). Xodim yozgandan keyin 30 daqiqa aralashmaydi. `/ai` — yoqish/o'chirish. Ism va telefon Gemini'ga yuborilmaydi — shunday qolsin.
+- Adminning ovozli Reply'i (`tgbot/telegram.voice.js`) matnga aylantiriladi va admin «Mijozga yuborish» ni bosgachgina ketadi.
+- Jadvallar: `chat_threads`, `chat_messages` (010 migratsiyasi), `chat_settings` (011). Brauzer tokeni (`qd_chat`) bazada faqat hash ko'rinishida.
 
 ## Mahsulot rasmlari
 
