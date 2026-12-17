@@ -93,3 +93,14 @@ test('buyurtma manzilsiz ham qabul qilinadi (ofisdan olib ketish)', async () => 
   const { rows: [row] } = await h.db.query('SELECT address FROM orders WHERE id = $1', [r.body.id]);
   assert.match(row.address, /olib ketadi/);
 });
+
+test('panel: faqat narx yuborilsa, shu orada kamaygan qoldiq saqlanib qoladi', async () => {
+  const c = h.api();
+  const { accessToken } = await h.tokenFor(h.ADMIN);
+  const product = (await c.get('/api/products?limit=50')).body.data.find((p) => p.stock_quantity > 5);
+  await h.db.query('UPDATE products SET stock_quantity = stock_quantity - 3 WHERE id = $1', [product.id]);
+  const r = await c.put(`/api/admin/products/${product.id}`).set(h.bearer(accessToken)).send({ price: 12345 });
+  assert.equal(r.status, 200);
+  assert.equal(Number(r.body.price), 12345);
+  assert.equal(r.body.stock_quantity, product.stock_quantity - 3);
+});

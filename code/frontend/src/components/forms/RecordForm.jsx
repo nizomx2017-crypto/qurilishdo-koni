@@ -13,7 +13,7 @@ export default function RecordForm({ resource, record, onClose, onSaved, lockedF
   const isEdit = Boolean(record);
   const fields = resource.columns.filter((c) => !c.readonly);
 
-  const [values, setValues] = useState(() => {
+  const [initial] = useState(() => {
     const init = {};
     fields.forEach((c) => {
       const v = record ? record[c.name] : c.default;
@@ -21,6 +21,7 @@ export default function RecordForm({ resource, record, onClose, onSaved, lockedF
     });
     return init;
   });
+  const [values, setValues] = useState(initial);
   const [refOptions, setRefOptions] = useState({});
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
@@ -47,6 +48,9 @@ export default function RecordForm({ resource, record, onClose, onSaved, lockedF
     setSaving(true);
     setMessage('');
     const payload = { ...values };
+    // Tahrirlashda faqat o'zgartirilgan maydonlar yuboriladi: forma ochiq turganda mijoz buyurtma bersa,
+    // eski qoldiq (stock_quantity) yangisining ustiga yozilib ketmasin
+    if (isEdit) Object.keys(payload).forEach((name) => { if (payload[name] === initial[name]) delete payload[name]; });
     if (isEdit && !payload.password) delete payload.password; // parol bo'sh => o'zgarmaydi
     lockedFields.forEach((name) => { if (isEdit) delete payload[name]; });
     try {
