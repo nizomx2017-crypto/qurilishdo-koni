@@ -34,7 +34,7 @@ ishga tushganda bildirishnoma yuboriladi.
 | Hodisa | Kim e’lon qiladi | Kim tinglaydi |
 |---|---|---|
 | `shop.order_created` | shop (buyurtma) | tgbot — adminlarga yangi buyurtma kartasi, kam qoldiq; mijozga «qabul qilindi» (akkaunt bilan bo‘lsa) |
-| `shop.order_status_changed` | shop (panel yoki Telegram tugmasi) | tgbot — adminlarga holat o‘zgargani; mijozga «tasdiqlandi / yo‘lga chiqdi / …» |
+| `shop.order_status_changed` | shop (panel yoki Telegram tugmasi) | tgbot — adminlarga holat o‘zgargani; mijozga «tasdiqlandi / tayyor / …» |
 | `user.customer_verified` | user (mijoz raqami Telegram orqali tasdiqlandi) | shop — shu raqamli akkauntsiz buyurtmalarni akkauntga bog‘laydi |
 
 Yetkazib bo‘lmagan hodisa (handler xato bersa) qayta urinib ko‘riladi, 8 marta muvaffaqiyatsiz bo‘lsa — `dead`.

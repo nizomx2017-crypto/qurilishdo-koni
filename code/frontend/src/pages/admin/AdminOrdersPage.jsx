@@ -101,7 +101,7 @@ export default function AdminOrdersPage() {
                 <div className="order-meta">
                   <div><span className="dim">Mijoz:</span> {o.customer_name}</div>
                   <div><span className="dim">Telefon:</span> {o.phone}</div>
-                  <div><span className="dim">Manzil:</span> {o.address}</div>
+                  <div><span className="dim">Olish:</span> {o.address}</div>
                   {o.note && <div><span className="dim">Izoh:</span> {o.note}</div>}
                 </div>
                 <OrderItems order={o} />

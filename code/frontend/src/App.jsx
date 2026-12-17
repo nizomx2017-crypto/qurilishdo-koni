@@ -3,7 +3,7 @@
  *   Ochiq qism (mijoz) — PublicLayout. Akkaunt ixtiyoriy:
  *     /                   katalog
  *     /mahsulot/:id       mahsulot sahifasi
- *     /savatcha           savatcha va buyurtma (ism, telefon, manzil shu yerda; kirgan mijozga captcha yo'q)
+ *     /savatcha           savatcha va buyurtma (ism, telefon shu yerda; kirgan mijozga captcha yo'q)
  *     /kirish             mijozning kirishi — Telegram orqali (parol/SMS yo'q)
  *     /buyurtmalarim      "Mening buyurtmalarim" (faqat kirgan mijoz)
  *   Xodimlar paneli — /panel/* (username + parol), PanelLayout:

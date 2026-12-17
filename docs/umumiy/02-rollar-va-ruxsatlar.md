@@ -4,7 +4,7 @@ Bu hujjat MVPdagi foydalanuvchi huquqlarini belgilaydi.
 
 ## Mijoz
 
-Akkaunt **ixtiyoriy**. Akkauntsiz: katalogni ko‘radi, qidiradi, savatchani (brauzerda) boshqaradi va buyurtma beradi; ism, telefon va manzil buyurtma berishda kiritiladi, forma captcha bilan himoyalangan.
+Akkaunt **ixtiyoriy**. Akkauntsiz: katalogni ko‘radi, qidiradi, savatchani (brauzerda) boshqaradi va buyurtma beradi; ism va telefon buyurtma berishda kiritiladi, forma captcha bilan himoyalangan.
 
 Akkaunt bilan (`/kirish`, faqat **Telegram orqali**: parol va SMS yo‘q, telefon raqamini Telegram’ning «Raqamni yuborish» tugmasi tasdiqlaydi): «Mening buyurtmalarim» sahifasida faqat **o‘z** buyurtmalarini ko‘radi (shu raqam bilan avval akkauntsiz berilganlari ham avtomatik bog‘lanadi), savatchasi serverda saqlanadi (telefon va kompyuterda bir xil, kirishdan oldin qo‘shilganlari akkauntga qo‘shiladi, buyurtma berilgan mahsulotlar savatchadan o‘chadi), buyurtmada ism va telefon o‘zi to‘ladi, captcha so‘ralmaydi. Mijoz panelga kira olmaydi: uning tokeni xodim tokenidan boshqa kalit bilan imzolanadi.
 
@@ -28,6 +28,6 @@ Qoidalar:
 
 | Sahifa | Ko‘rish | Qo‘shish | Tahrirlash | O‘chirish | Arxivlash | Tasdiqlash |
 |--------|:------:|:-------:|:---------:|:--------:|:--------:|:---------:|
-| Buyurtmalar (`ORDER`) | ✔ | — | ✔ yo‘lga chiqarish, yetkazildi, bekor qilish | — | — | ✔ yangi → tasdiqlangan |
+| Buyurtmalar (`ORDER`) | ✔ | — | ✔ tayyor, topshirildi, bekor qilish | — | — | ✔ yangi → tasdiqlangan |
 | Mahsulotlar (`PRODUCT`) | ✔ | ✔ | ✔ | ✔ | ✔ faol/nofaol | — |
 | Kategoriyalar (`CATEGORY`) | ✔ | ✔ | ✔ | ✔ | ✔ faol/nofaol | — |

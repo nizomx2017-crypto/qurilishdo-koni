@@ -3,8 +3,8 @@
 // Bazadagi inglizcha qiymatlarning o'zbekcha nomlari
 export const VALUE_LABELS = {
   active: 'Faol', inactive: 'Nofaol',
-  new: 'Yangi', confirmed: 'Tasdiqlangan', shipped: 'Yo\'lda',
-  delivered: 'Yetkazildi', cancelled: 'Bekor qilingan',
+  new: 'Yangi', confirmed: 'Tasdiqlangan', shipped: 'Tayyor',
+  delivered: 'Topshirildi', cancelled: 'Bekor qilingan',
 };
 
 // Holat belgisi rangi

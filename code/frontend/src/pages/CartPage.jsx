@@ -1,7 +1,8 @@
 /**
  * Savatcha va buyurtma berish. Akkaunt ixtiyoriy:
- *  - akkauntsiz: ism, telefon, manzil shu yerda so'raladi + captcha;
+ *  - akkauntsiz: ism, telefon shu yerda so'raladi + captcha;
  *  - Telegram orqali kirgan mijoz: ism va telefon o'zi to'ladi, captcha yo'q, buyurtma "Buyurtmalarim" da ko'rinadi.
+ * Yetkazib berish yo'q: mijoz ofisdan olib ketadi (PickupInfo).
  * Narx va qoldiq serverdan olinadi; yakuniy hisob-kitob ham serverda.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -13,9 +14,10 @@ import { api } from '../services/api';
 import { formatMoney, formatPhone } from '../utils/format';
 import { Field } from '../components/forms/AuthForm';
 import Captcha from '../components/forms/Captcha';
+import PickupInfo from '../components/shop/PickupInfo';
 import ProductImage from '../components/shop/ProductImage';
 
-const EMPTY_FORM = { customer_name: '', phone: '', address: '', note: '' };
+const EMPTY_FORM = { customer_name: '', phone: '', note: '' };
 const EMPTY_CAPTCHA = { captchaId: '', captchaAnswer: '' };
 
 function CartRow({ item, product, onQty, onRemove }) {
@@ -158,6 +160,7 @@ export default function CartPage() {
       <div className="state card done-card">
         <h1>Rahmat! Buyurtma №{done.id} qabul qilindi</h1>
         <p>Jami: <b>{formatMoney(done.total_amount)}</b>. Tez orada siz bilan bog‘lanamiz.</p>
+        <PickupInfo />
         {done.withAccount ? (
           <p className="dim">Holatini «Buyurtmalarim» sahifasida kuzatishingiz mumkin.</p>
         ) : (
@@ -222,12 +225,10 @@ export default function CartPage() {
           <Field label="Telefon" error={errors.phone} required>
             <input type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" placeholder="+998 90 123 45 67" required maxLength={30} />
           </Field>
-          <Field label="Yetkazish manzili" error={errors.address} required>
-            <textarea rows={3} value={form.address} onChange={set('address')} autoComplete="street-address" required minLength={5} maxLength={500} />
-          </Field>
           <Field label="Izoh" error={errors.note}>
-            <textarea rows={2} value={form.note} onChange={set('note')} placeholder="Masalan: qulay vaqt" maxLength={1000} />
+            <textarea rows={2} value={form.note} onChange={set('note')} placeholder="Masalan: qachon olib ketasiz" maxLength={1000} />
           </Field>
+          <PickupInfo />
           {!customer && <Captcha value={captcha} onChange={setCaptcha} reloadKey={captchaKey} error={errors.captcha} />}
           {hasProblem && <div className="form-error">Savatchada sotuvda bo‘lmagan yoki yetarli bo‘lmagan mahsulot bor</div>}
           {message && <div className="form-error">{message}</div>}
@@ -235,11 +236,11 @@ export default function CartPage() {
             {busy ? 'Yuborilmoqda…' : 'Buyurtmani tasdiqlash'}
           </button>
           {customer ? (
-            <p className="dim small-text">Buyurtma akkauntingizga saqlanadi. To‘lov mahsulot yetkazilganda amalga oshiriladi.</p>
+            <p className="dim small-text">Buyurtma akkauntingizga saqlanadi. To‘lov mahsulotni olib ketayotganda amalga oshiriladi.</p>
           ) : (
             <p className="dim small-text">
               Ro‘yxatdan o‘tish shart emas. <Link to="/kirish" state={{ from: '/savatcha' }}>Telegram orqali kirsangiz</Link>,
-              {' '}ma’lumotlar o‘zi to‘ladi va buyurtmalaringiz tarixi saqlanadi. To‘lov mahsulot yetkazilganda amalga oshiriladi.
+              {' '}ma’lumotlar o‘zi to‘ladi va buyurtmalaringiz tarixi saqlanadi. To‘lov mahsulotni olib ketayotganda amalga oshiriladi.
             </p>
           )}
         </form>

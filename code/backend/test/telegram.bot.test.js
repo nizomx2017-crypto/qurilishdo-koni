@@ -211,7 +211,7 @@ test('tugma: tasdiqlash — holat o\'zgaradi, xabar yangilanadi, boshqa adminga 
   assert.ok(edit.text.includes('Holat: <b>Tasdiqlangan</b>'), edit.text);
   assert.match(edit.text, /O'zgartirdi: &lt;Sardor&gt;, \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/);
   assert.deepEqual(edit.reply_markup.inline_keyboard[0].map((b) => [b.text, b.callback_data]), [
-    ["🚚 Yo'lga chiqdi", `st:${order.id}:shipped`],
+    ["📦 Tayyor", `st:${order.id}:shipped`],
     ['❌ Bekor qilish', `st:${order.id}:cancelled`],
   ]);
 
@@ -227,11 +227,11 @@ test('tugma: zanjir new → confirmed → shipped → delivered, yakunda tugma y
   const { order } = await freshOrder();
   await click(ADMIN, `st:${order.id}:confirmed`);
   const shipped = await click(ADMIN, `st:${order.id}:shipped`);
-  assert.deepEqual(shipped.edits[0].reply_markup.inline_keyboard[0].map((b) => b.text), ['📦 Yetkazildi', '❌ Bekor qilish']);
+  assert.deepEqual(shipped.edits[0].reply_markup.inline_keyboard[0].map((b) => b.text), ['🤝 Topshirildi', '❌ Bekor qilish']);
   const delivered = await click(ADMIN, `st:${order.id}:delivered`);
   assert.equal(await statusOf(order.id), 'delivered');
   assert.deepEqual(delivered.edits[0].reply_markup, { inline_keyboard: [] });
-  assert.ok(delivered.edits[0].text.includes('Holat: <b>Yetkazildi</b>'));
+  assert.ok(delivered.edits[0].text.includes('Holat: <b>Topshirildi</b>'));
 });
 
 test('tugma: bekor qilish qoldiqni mavjud orders.service orqali qaytaradi', async () => {
