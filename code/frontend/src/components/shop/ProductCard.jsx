@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { formatMoney, formatNumber } from '../../utils/format';
+import { formatMoney } from '../../utils/format';
 import ProductImage from './ProductImage';
 
 export default function ProductCard({ product, onAdd, busy }) {
@@ -13,9 +13,9 @@ export default function ProductCard({ product, onAdd, busy }) {
       </Link>
       <div className="product-foot">
         <div>
-          <div className="price">{formatMoney(product.price)}</div>
+          <div className="price">{formatMoney(product.price)} <span className="dim unit">/ {product.unit}</span></div>
           <div className={`stock ${out ? 'out' : ''}`}>
-            {out ? 'Tugagan' : `Mavjud: ${formatNumber(product.stock_quantity)} ${product.unit}`}
+            {out ? 'Tugagan' : 'Mavjud'}
           </div>
         </div>
         <button className="btn primary small" disabled={out || busy} onClick={() => onAdd(product)}>
